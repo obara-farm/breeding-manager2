@@ -72,7 +72,7 @@
     if (s.semenStock !== undefined) c.semenNoStock = s.semenStock === false;   // ★ 2026/11/30：精液・受精卵の在庫を数えない（使った数だけ数える）
     if ('caWean' in s || 'caVac' in s || 'caBop' in s || 'caMoves' in s || 'caCastr' in s || 'caDehorn' in s || 'caNose' in s) {
       c.calfAuto = { castr: +s.caCastr || 0, dehorn: +s.caDehorn || 0, wean: +s.caWean || 0, nose: +s.caNose || 0, vac: (s.caVac || []).filter(v => v && v.n && v.d !== '' && v.d != null && +v.d >= 0),
-        bop: s.caBop ? { m1: +s.caBop1 || 10, every: +s.caBopEvery || 0 } : null, moves: (s.caMoves || []).filter(m => m && m.b && +m.d > 0) };
+        bop: (s.caBop && s.fattening !== false) ? { m1: +s.caBop1 || 10, every: +s.caBopEvery || 0 } : null, moves: (s.caMoves || []).filter(m => m && m.b && +m.d > 0) };
       if (c.features && c.features.calfFlags) c.calfTasks = Object.assign({}, c.calfTasks || {}, +s.caDehorn > 0 ? { dehorn: +s.caDehorn } : {}, +s.caCastr > 0 ? { castrate: +s.caCastr } : {});
     }
     if (s.calfNose !== undefined) c.calfNose = !!s.calfNose;
@@ -89,7 +89,7 @@
     if (s.homeOpen !== undefined) c.homeOpen = !!s.homeOpen;
     if (s.homeOpenDays !== undefined && +s.homeOpenDays > 0) c.homeOpenDays = +s.homeOpenDays;
     if (has('startTab')) c.startTab = s.startTab;
-    if (has('calfBarn')) c.calfBarn = s.calfBarn;
+    if (Array.isArray(s.calfBarn)) { const v = s.calfBarn.filter(Boolean); c.calfBarn = v.length > 1 ? v : (v[0] || ''); } else if (has('calfBarn')) c.calfBarn = s.calfBarn;
     if (has('aiCertWhen')) c.aiCertWhen = s.aiCertWhen;
     if (has('aiCertFrom')) c.aiCertFrom = s.aiCertFrom;
     if (has('etCertWhen')) c.etCertWhen = s.etCertWhen;
@@ -12534,10 +12534,15 @@ function calfFlagChips(c, withSex) {
     (c.nosePrint ? '<span style="font-size:11px;font-weight:800;color:#c4b5fd;border:1px solid #c4b5fd;padding:0 6px;border-radius:5px;">鼻紋済</span>' : '');
 }
 // ★ 2026/11/19：離乳（＝移動済み）になる牛舎。子牛牛舎を決めている農場はそれ以外、ほかは「育成」「肥育」の名前の牛舎と出荷
+// ★ 2026/11/30：子牛がいる牛舎は複数えらべる（宮前さん：哺乳舎・分娩後牛舎・山の親牛舎・分娩室①②）
+function _calfBarns() {
+  const v = (typeof farmTargets !== 'undefined' && farmTargets && farmTargets._calfBarn) || (window.FARM_CFG && FARM_CFG.calfBarn) || '';
+  return (Array.isArray(v) ? v : [v]).map(x => String(x || '').trim()).filter(Boolean);
+}
 function weanBarn(to) {
   to = String(to || '');
-  const cb = (typeof farmTargets !== 'undefined' && farmTargets && farmTargets._calfBarn) || (window.FARM_CFG && FARM_CFG.calfBarn);
-  if (cb) return !!to && to !== cb;
+  const cbs = _calfBarns();
+  if (cbs.length) return !!to && !cbs.includes(to);
   return /育成|肥育/.test(to) || to === '出荷';
 }
 // 離乳した日（はじめて育成などの牛舎へ移した日）。わからなければ ''
@@ -12696,7 +12701,7 @@ function saveBarnEditor() {
     calves.forEach(c => (c.moves || []).forEach(mv => { if (ren[mv.to]) mv.to = ren[mv.to]; }));
   }
   farmTargets._barns = names;
-  { const cb = farmTargets._calfBarn || (window.FARM_CFG && FARM_CFG.calfBarn); if (cb && ren[cb]) farmTargets._calfBarn = ren[cb]; }
+  { const cb = farmTargets._calfBarn || (window.FARM_CFG && FARM_CFG.calfBarn); if (Array.isArray(cb)) { if (cb.some(x => ren[x])) farmTargets._calfBarn = cb.map(x => ren[x] || x); } else if (cb && ren[cb]) farmTargets._calfBarn = ren[cb]; }
   farmTargets._barnHideEmpty = !!_be.hideEmpty;
   save(); try { renderAll(); } catch (e) {} renderBarnBoard();
   document.getElementById('be-modal')?.remove();
@@ -29205,7 +29210,8 @@ function _zsParse(rows) {
   rows.slice(hi + 1).forEach(r => {
     const nid = g(r, 'nid').replace(/\D/g, ''); if (!/^\d{9,10}$/.test(nid)) return;
     const n10 = nid.padStart(10, '0');
-    L.push({ nid: n10, t5: g(r, 't5') || n10.slice(5, 10), t4: g(r, 't4') || n10.slice(5, 9), reg: g(r, 'reg'), dob: _zsDate(g(r, 'dob')), name: g(r, 'name'), sex: g(r, 'sex'), breedRaw: g(r, 'breed'),
+    const _pz = (v, n) => /^\d{1,5}$/.test(v) ? v.padStart(n, '0') : v;   // ★ 2026/11/30：Excelで数字になって前の0が消えた耳標（484→0484）
+    L.push({ nid: n10, t5: _pz(g(r, 't5'), 5) || n10.slice(5, 10), t4: _pz(g(r, 't4'), 4) || n10.slice(5, 9), reg: g(r, 'reg'), dob: _zsDate(g(r, 'dob')), name: g(r, 'name'), sex: g(r, 'sex'), breedRaw: g(r, 'breed'),
       par: num(g(r, 'par')) || 0, kids: num(g(r, 'kids')), calv: _zsDate(g(r, 'calv')), dim: num(g(r, 'dim')), fca: num(g(r, 'fca')), ai: _zsDate(g(r, 'ai')), code: g(r, 'code').toUpperCase(),
       sire: g(r, 'sire'), ms: g(r, 'ms'), gs: g(r, 'gs'), dai: num(g(r, 'dai')), aic: num(g(r, 'aic')), open: num(g(r, 'open')), ci: num(g(r, 'ci')), cia: num(g(r, 'cia')), due: _zsDate(g(r, 'due')), fai: num(g(r, 'fai')), intro: _zsDate(g(r, 'intro')), dep: g(r, 'dep'), depTo: g(r, 'depTo') });
   });
@@ -29812,9 +29818,9 @@ function _calfDefaultLoc(calf) {
   if (!calf || !calf.dob || calf.deathDate || calf.status === 'dead' || calf.shipDate) return '';
   const A = window.FARM_CFG && FARM_CFG.calfAuto, lim = (A && +A.wean > 0) ? +A.wean : 120;
   if (diffDays(today(), calf.dob) > lim) return '';
-  const cb = (typeof farmTargets !== 'undefined' && farmTargets && farmTargets._calfBarn) || (window.FARM_CFG && FARM_CFG.calfBarn);
-  if (cb) return cb;
+  const cbs = _calfBarns();
   const dam = calf.damId && cows.find(c => c.id === calf.damId);
+  if (cbs.length) { const dl = dam ? cowLocation(dam) : ''; return cbs.includes(dl) ? dl : cbs[0]; }   // 母牛が子牛のいる牛舎のどれかにいれば、そこ
   return dam ? cowLocation(dam) : '';
 }
 // 子牛の体格の移り変わり（育成舎①・育成舎②・出荷の節目だけ。生時の体格は評価に入れない）
@@ -37636,7 +37642,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026113003';
+const APP_BUILD = '2026113005';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -37951,14 +37957,14 @@ function toggleCalfCertIssued(id) {
 // 生まれて◯日目にタスクを出す。チェックすると、その子牛を「除角済／去勢済」にする。先にボタンで記録していたら自動で済みにする
 // 牛舎で移動済みを決める農場（設定 calfBarn: '子牛牛舎'）：子牛牛舎以外の牛舎にいる子牛は「移動済み」にする
 function syncCalfMovedByBarn() {
-  const cb = (farmTargets && farmTargets._calfBarn) || (window.FARM_CFG && FARM_CFG.calfBarn);   // 牛舎の名前を変えたらそちら
-  if (!cb) return false;
+  const cbs = _calfBarns();   // 牛舎の名前を変えたらそちら
+  if (!cbs.length) return false;
   let ch = false;
   calves.forEach(c => {
     if (c.deathDate || c.status === 'dead') return;
     const loc = calfLocation(c);
-    if (c.status === 'active' && loc && loc !== cb) { c.status = 'moved'; c._autoMoved = true; ch = true; }
-    else if (c.status === 'moved' && c._autoMoved && loc === cb) { c.status = 'active'; delete c._autoMoved; ch = true; }
+    if (c.status === 'active' && loc && !cbs.includes(loc)) { c.status = 'moved'; c._autoMoved = true; ch = true; }
+    else if (c.status === 'moved' && c._autoMoved && cbs.includes(loc)) { c.status = 'active'; delete c._autoMoved; ch = true; }
   });
   return ch;
 }
@@ -39917,7 +39923,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     const L = A.showAll ? all : inStock;
     const chip = (on) => `nui-ch${on ? ' on' : ''}`;
     const days = [['今日 ' + md(T), 0], ['昨日 ' + md(addDays(T, -1)), 1], ['📅 ' + (A.day === 2 ? md(A.date) : '日付'), 2]];
-    const _cnt = !A.semen || _semCounts(semenInventory.find(x => x.id === A.semen));
+    const _cnt = A.semen ? _semCounts(semenInventory.find(x => x.id === A.semen)) : !_semNoStock();
     const note = A.count > 1 ? `⚠ 授精簿に${A.count}行できます（証明書は1本に1枚）${_cnt ? `・在庫も${A.count}本へります` : ''}` : (_cnt ? '授精簿に1行・在庫が1本へります' : '授精簿に1行');
     scrShow(`${backBtn("nuiBackAct()")}<span style="font-size:17px;font-weight:900;color:#4ade80;">💉 種付け・移植</span><span style="font-size:15px;"><span class="nui-mono" style="font-weight:700;">${esc(c.id)}</span> ${esc(nm(c.id))}</span>`,
       `<div style="padding:12px 14px 30px;display:flex;flex-direction:column;gap:14px;">
@@ -41186,7 +41192,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
       aiCertWhen: c.aiCertWhen || 'birth', etCert: ft.etCert !== false, etCertWhen: c.etCertWhen || 'birth',
       pregAi: (pg.ai || [45])[0], pregEt: ((pg.et || [45])[0]) - 7, preg2: (pg.ai || []).length > 1 || (pg.et || []).length > 1,
       preg2Ai: (pg.ai || [])[1] || '', preg2Et: (pg.et || [])[1] ? pg.et[1] - 7 : '',   // 空欄＝2回目はしない
-      barns, calfBarn: c.calfBarn || (barns.find(b => /子牛/.test(b)) || ''), colorSafe: !!c.colorSafe, homeOpen: _homeOpenOn(), homeOpenDays: +c.homeOpenDays || 60, vetLink: !!((window.farmTargets || {})._vetShareUrl),
+      barns, calfBarn: Array.isArray(c.calfBarn) ? c.calfBarn.slice() : (c.calfBarn ? [c.calfBarn] : (barns.filter(b => /子牛/.test(b)).slice(0, 1))), colorSafe: !!c.colorSafe, homeOpen: _homeOpenOn(), homeOpenDays: +c.homeOpenDays || 60, vetLink: !!((window.farmTargets || {})._vetShareUrl),
       caCastr: (c.calfAuto || {}).castr || (c.calfTasks || {}).castrate || '', caDehorn: (c.calfAuto || {}).dehorn || (c.calfTasks || {}).dehorn || '', caWean: (c.calfAuto || {}).wean || '',
       caVac: ((c.calfAuto || {}).vac || []).slice(), caBop: !!(c.calfAuto || {}).bop, caBop1: ((c.calfAuto || {}).bop || {}).m1 || 10, caBopEvery: ((c.calfAuto || {}).bop || {}).every || '',
       caMoves: ((c.calfAuto || {}).moves || []).slice(),
@@ -41243,14 +41249,14 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
       return `<div class="fsw-lead">生まれた日から数えて、子牛の予定を自動で入れます。使わないものは空欄のままで大丈夫です。予定は2か月前から「✅ タスク」に出ます。</div>
       ${q('去勢・除角・離乳')}${W.calfEse !== false ? num('caEse', '💉 イーエスイー　生後', '日') + hint('0＝お産を記録したその日に出します') : ''}${num('caCastr', '✂ 去勢（雄）　生後', '日')}${num('caDehorn', '✂ 除角　生後', '日')}${W.calfNose !== false ? num('caNose', '🐽 鼻紋をとる　生後', '日') : ''}${num('caWean', '🍼 離乳　生後', '日')}${hint('離乳の予定をチェックすると、その子牛は「離乳済」になります')}
       ${q('💉 ワクチン・処置')}${(W.caVac || []).map(vr).join('')}<button type="button" class="fsw-add" onclick="_fsw.arrAdd('caVac',{n:'',d:'',sx:''})">＋ ワクチン・処置を足す</button>${hint('同じワクチンを2回打つときは、2行に分けて入れてください（例：1回目 生後60日、2回目 生後90日）')}
-      ${q('💉 ボプリバ（肥育にする雌の発情を抑える）')}${seg('caBop', '使う', '使わない')}
-      ${W.caBop ? num('caBop1', '1回目　', 'か月齢') + hint('2回目は1回目の4週間後に出します（ラベル：3〜4週間の間隔で2回。初発情を抑えるなら1回目4〜13か月齢・2回目5〜14か月齢）') + num('caBopEvery', '3回目からの追加　2回目から', 'か月ごと') + hint('追加しないなら空欄。追加は「発情を抑えたい日の2週間前に1mL」です。保留（繁殖候補）の雌には出しません') : ''}
+      ${W.fattening ? q('💉 ボプリバ（肥育にする雌の発情を抑える）') + seg('caBop', '使う', '使わない') : ''}
+      ${W.fattening && W.caBop ? num('caBop1', '1回目　', 'か月齢') + hint('2回目は1回目の4週間後に出します（ラベル：3〜4週間の間隔で2回。初発情を抑えるなら1回目4〜13か月齢・2回目5〜14か月齢）') + num('caBopEvery', '3回目からの追加　2回目から', 'か月ごと') + hint('追加しないなら空欄。追加は「発情を抑えたい日の2週間前に1mL」です。保留（繁殖候補）の雌には出しません') : ''}
       ${q('🏠 牛舎の移動')}${(W.caMoves || []).map(mr).join('')}<button type="button" class="fsw-add" onclick="_fsw.arrAdd('caMoves',{d:'',b:''})">＋ 移動を足す</button>`;
     }
     if (P === 5) return `${q('ふだん妊娠鑑定をするのは？')}${num('pregAi', '人工授精のあと', '日目')}${num('pregEt', '移植のあと', '日目')}${hint('この日に「妊娠鑑定」のタスクが出ます')}
       ${q('2回目の確認もしますか？')}${seg('preg2', 'する', 'しない')}${W.preg2 ? num('preg2Ai', '人工授精のあと', '日目') + num('preg2Et', '移植のあと', '日目') + hint('片方だけするときは、しない方を空欄にしてください') : ''}`;
     return `${q('牛舎の名前')}<div class="fsw-row">${(W.barns || []).map((b, i) => `<span class="fsw-barn">${E(b)} <button type="button" onclick="_fsw.barnDel(${i})">✕</button></span>`).join('')}<button type="button" class="fsw-add" onclick="_fsw.barnAdd()">＋ 足す</button></div>
-      ${(W.barns || []).length ? `<div class="fsw-f"><label>子牛がいる牛舎</label><select onchange="_fsw.val('calfBarn',this.value)"><option value="">（なし）</option>${W.barns.map(b => `<option ${W.calfBarn === b ? 'selected' : ''}>${E(b)}</option>`).join('')}</select></div>` : ''}
+      ${(W.barns || []).length ? `${q('子牛がいる牛舎（いくつでも）')}<div class="fsw-row">${W.barns.map(b => `<label class="fsw-chk"><input type="checkbox" ${(Array.isArray(W.calfBarn) ? W.calfBarn : [W.calfBarn]).includes(b) ? 'checked' : ''} onchange="_fsw.cbarn('${E(String(b).replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}',this.checked)"> ${E(b)}</label>`).join('')}</div>${hint('ここにえらんだ牛舎にいる子牛は「いま飼っている子」。ほかの牛舎へ移すと離乳（移動済み）になります')}` : ''}
       ${q('🏠 ホームに「繁殖の状態」（空胎の牛）を出しますか？')}${seg('homeOpen', '出す', '出さない')}${W.homeOpen ? num('homeOpenDays', '分娩から', '日を超えた空胎牛を目立たせる') : ''}${hint('空胎・妊鑑待ち・妊娠中の頭数と、空胎の牛を分娩から長い順に出します')}
       ${q('🎨 見分けやすい色づかい')}${seg('colorSafe', '使う', '使わない')}${hint('赤と緑、赤と青が見分けにくい人向けの色づかいです。「済み」「注意」などを色だけで分けず、記号や形でも分かるようにします。')}
       ${isObara() ? '' : q('🔗 かかりつけの獣医さんのツールとつなぎますか？') + seg('vetLink', 'つなぐ', 'あとで') + hint(W.vetLink ? '「設定して はじめる」のあと、つなぐ画面を開きます' : 'つなぐと、獣医さんがした授精・移植の記録が自動で届きます')}`;
@@ -41290,7 +41296,8 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     arrDel(k, i) { const sc = document.querySelector('#fsw .fsw-in')?.scrollTop || 0; W[k] = (W[k] || []).filter((_, j) => j !== i); draw(); const b = document.querySelector('#fsw .fsw-in'); if (b) b.scrollTop = sc; },
     breed(b, on) { const L = new Set(W.breeds || []); on ? L.add(b) : L.delete(b); W.breeds = [...L]; },
     barnAdd() { const n = prompt('牛舎の名前'); if (n && n.trim()) { W.barns = [...(W.barns || []), n.trim()]; draw(); } },
-    barnDel(i) { const b = W.barns[i]; if (!confirm(`「${b}」を一覧から外しますか？（牛の記録は消えません）`)) return; W.barns = W.barns.filter((_, j) => j !== i); if (W.calfBarn === b) W.calfBarn = ''; draw(); },
+    barnDel(i) { const b = W.barns[i]; if (!confirm(`「${b}」を一覧から外しますか？（牛の記録は消えません）`)) return; W.barns = W.barns.filter((_, j) => j !== i); W.calfBarn = (Array.isArray(W.calfBarn) ? W.calfBarn : [W.calfBarn]).filter(x => x && x !== b); draw(); },
+    cbarn(b, on) { const L = new Set((Array.isArray(W.calfBarn) ? W.calfBarn : [W.calfBarn]).filter(Boolean)); on ? L.add(b) : L.delete(b); W.calfBarn = [...L]; },
     go(n) { P = Math.max(1, Math.min(PAGES, n)); W._tip = null; draw(); const b = document.querySelector('#fsw .fsw-in'); if (b) b.scrollTop = 0; },
     close() { document.getElementById('fsw')?.remove(); },
     skip() { persist({ saved: false, skipped: true, step: P }); this.close(); try { renderAll(); } catch (e) {} },
