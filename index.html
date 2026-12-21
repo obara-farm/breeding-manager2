@@ -12560,6 +12560,8 @@ function startVetSync() {
       window._vetLoaded = true;
       try { if (_vfOn()) { _vfApplyFP(); _vfSeedDrugs(); } } catch (e) {}
       // 開いている画面だけ描き直す（データは書き換えない）
+      try { if (_vfClinic() && document.getElementById('page-home')?.classList.contains('active') && typeof nuiRenderHome === 'function') nuiRenderHome(); } catch (e) {}   // ★ 版0358：薬の要発注をホームに出す
+      try { if (_vfClinic() && _vfMode === 'stock' && document.getElementById('page-vet')?.classList.contains('active') && !document.getElementById('vs-modal')) { const mh = document.getElementById('vet-mode'); if (mh) mh.innerHTML = _vfModeHTML(); renderVetStock(); } } catch (e) {}
       try {
         const mc = document.getElementById('modal-cow');
         if (mc && mc.classList.contains('open')) {
@@ -12924,7 +12926,9 @@ function renderVetSummary() {
 function _vfClinic() { return !!(window.FARM_FEAT && FARM_FEAT.vetTool === true); }   /* ★ 12/04：小原農場（診療所）。治療の画面も使うが、薬は薬品管理の薬品リストのまま（自動で足さない） */
 let _vfMode = (() => { try { return localStorage.getItem('vfMode') || 'treat'; } catch (e) { return 'treat'; } })();   /* 小原農場の「薬品」タブ：treat＝治療を記録／tool＝薬品管理 */
 function vfSetMode(m) { _vfMode = m; try { localStorage.setItem('vfMode', m); } catch (e) {} openVetTab(); }
-function _vfModeHTML() { if (!_vfClinic()) return ''; const b = (m, t) => `<button type="button" onclick="vfSetMode('${m}')" style="flex:1;padding:9px 6px;font-size:14px;font-weight:${_vfMode === m ? 800 : 600};border:none;cursor:pointer;background:${_vfMode === m ? '#0d2a1a' : 'var(--bg3)'};color:${_vfMode === m ? 'var(--accent)' : 'var(--text)'};">${t}</button>`; return `<div style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:10px;">${b('treat', '🩺 治療を記録')}<span style="width:1px;background:var(--border);"></span>${b('tool', '💊 薬品管理（在庫・入荷・印刷）')}</div>`; }
+function _vfModeHTML() { if (!_vfClinic()) return ''; const b = (m, t) => `<button type="button" onclick="vfSetMode('${m}')" style="flex:1;min-width:0;padding:9px 4px;font-size:13.5px;line-height:1.3;font-weight:${_vfMode === m ? 800 : 600};border:none;cursor:pointer;background:${_vfMode === m ? '#0d2a1a' : 'var(--bg3)'};color:${_vfMode === m ? 'var(--accent)' : 'var(--text)'};">${t}</button>`; const sep = '<span style="width:1px;background:var(--border);"></span>';
+  const low = _vsLowList().length;
+  return `<div style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:10px;">${b('treat', '🩺 治療を記録')}${sep}${b('stock', '📦 在庫' + (low ? `<br><span style="font-size:11px;color:var(--warn);">要発注 ${low}</span>` : ''))}${sep}${b('tool', '💊 薬品管理<br><span style="font-size:11px;font-weight:600;color:var(--muted);">出納・印刷など</span>')}</div>`; }
 function _vfOn() { return !!(window.FARM_FEAT && (FARM_FEAT.vetTool === false || FARM_FEAT.vetTool === true)); }   /* ★ 12/04：小原農場でも治療の画面を使う */
 function _vfData() { if (!_vetData) _vetData = { drugs: {}, treatments: {}, movements: {} }; return _vetData; }
 function _vfWrite(up) {
@@ -14368,6 +14372,139 @@ async function deleteFarmTreat(id) {
   if (_vfWrite({ ['treatments/' + id]: null })) renderFarmVet();
 }
 
+// ===== 📦 薬の在庫（版0358：薬品管理ツールから繁殖管理へ移す 1つめ） =====
+// データは薬品管理ツールと同じ場所・同じ形（vet/〈UID〉/drugs・movements）。在庫＝その薬の出入り（movements の qty）の合計。
+// 入荷は type:'in'、数え直し（棚卸し）は type:'adjust'（今の数との差）で書く。薬品管理ツールの書き方と同じなので、どちらで見ても同じ数になる。
+const VS_CAT_ORDER = ['抗生剤','抗コクシジウム剤','解熱・鎮痛・抗炎症剤','ホルモン剤','ビタミン剤','鉄剤','肝機能改善剤','胃粘膜保護剤','気管支拡張薬','強心・呼吸促進剤','止血剤','鎮痙剤','麻酔薬','点滴','整腸・止瀉剤','皮膚保護剤','尿路結石溶解剤','抗凝固剤','消毒剤','ワクチン','駆虫剤','その他'];
+let _vsQ = '', _vsLowOnly = false;
+function _vsForm(d) { return d.form || (d.stockType === 'ml' && d.volume > 0 ? 'vial' : ''); }
+function _vsStock(id) { let q = 0; Object.values(_vfData().movements || {}).forEach(m => { if (m && m.drugId === id) q += (+m.qty || 0); }); return Math.round(q * 100) / 100; }
+function _vsFmt(d, st) {
+  const f = _vsForm(d), r1 = x => Math.round(x * 10) / 10;
+  if (f === 'vial' || f === 'drip') { const u = f === 'vial' ? 'V' : '本'; if (!(d.volume > 0)) return `${st}${f === 'vial' ? (d.unit || 'V') : '本'}`; const v = Math.floor(st / d.volume), rem = r1(st - v * d.volume); return v > 0 && rem > 0 ? `${v}${u}と${rem}ml` : v > 0 ? `${v}${u}` : `${rem}ml`; }
+  if (f === 'ampoule' || f === 'powder') { const u = f === 'ampoule' ? 'A' : '包', per = +d.perBox || 0; if (per > 0) { const bx = Math.floor(st / per), rem = st - bx * per; return bx > 0 && rem > 0 ? `${bx}箱${rem}${u}（＝${st}${u}）` : bx > 0 ? `${bx}箱（＝${st}${u}）` : `${rem}${u}`; } return `${st}${u}`; }
+  if (f === 'bottle') return `${st}${d.unit && d.unit !== 'ml' ? d.unit : '本'}`;
+  if (f === 'sachet') return `${st}袋`;
+  return `${st}${d.unit || ''}`;
+}
+function _vsUnits(d) { const f = _vsForm(d); switch (f) {
+  case 'vial': return { big: 'V', small: 'ml', per: +d.volume || 1, desc: d.volume ? `1V ${d.volume}ml` : '' };
+  case 'drip': return { big: '本', small: 'ml', per: +d.volume || 1, desc: d.volume ? `1本 ${d.volume}ml` : '' };
+  case 'ampoule': return { big: '箱', small: 'A', per: +d.perBox || 1, desc: d.perBox ? `1箱 ${d.perBox}A` : '' };
+  case 'powder': return { big: '箱', small: '包', per: +d.perBox || 1, desc: d.perBox ? `1箱 ${d.perBox}包` : '' };
+  case 'bottle': return { big: d.unit && d.unit !== 'ml' ? d.unit : '本', small: '', per: 1, desc: '' };
+  case 'sachet': return { big: '袋', small: '', per: 1, desc: '' };
+  default: return { big: d.unit || 'ml', small: '', per: 1, desc: '' }; } }
+function _vsLevel(d, st) { return st <= 0 ? 'out' : (+d.threshold > 0 && st <= +d.threshold) ? 'low' : 'ok'; }
+function _vsLowList() { try { const D = _vfData().drugs || {}; return Object.entries(D).filter(([id, d]) => d && !d.archived && !d.hidden && (+d.threshold > 0) && _vsLevel(d, _vsStock(id)) !== 'ok'); } catch (e) { return []; } }
+function renderVetStock() {
+  const box = document.getElementById('farm-vet'); if (!box) return;
+  const fr = document.getElementById('vet-frame'); if (fr) fr.style.display = 'none';
+  const hint = document.getElementById('vet-cow-hint'); if (hint) hint.innerHTML = '';
+  const t0 = document.getElementById('vet-page-title'); if (t0) t0.textContent = '💊 薬品・治療';
+  if (!window._vetLoaded) { box.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">薬のデータを読み込んでいます…</div>'; setTimeout(() => { if (_vfMode === 'stock' && document.getElementById('page-vet')?.classList.contains('active')) renderVetStock(); }, 800); return; }
+  const E = _stEsc, D = _vfData().drugs || {};
+  let L = Object.entries(D).filter(([id, d]) => d && d.name && !d.archived).map(([id, d]) => ({ id, d, st: _vsStock(id) }));
+  const lowN = L.filter(x => +x.d.threshold > 0 && _vsLevel(x.d, x.st) !== 'ok').length;
+  if (_vsQ) { const q = _vsQ.toLowerCase(); L = L.filter(x => String(x.d.name).toLowerCase().includes(q)); }
+  if (_vsLowOnly) L = L.filter(x => _vsLevel(x.d, x.st) !== 'ok');
+  const grp = {}; L.forEach(x => { const c = x.d.category || 'その他'; (grp[c] = grp[c] || []).push(x); });
+  const cats = VS_CAT_ORDER.filter(c => grp[c]).concat(Object.keys(grp).filter(c => !VS_CAT_ORDER.includes(c)));
+  const badge = (lv, d) => lv === 'out' ? '<span class="vs-b vs-out">在庫切れ</span>' : lv === 'low' ? '<span class="vs-b vs-low">要発注</span>' : '';
+  const row = x => { const d = x.d, lv = _vsLevel(d, x.st), u = _vsUnits(d);
+    const wd = [d.wdMeat > 0 ? `食肉${d.wdMeat}日` : '', d.wdMilkH > 0 ? `搾乳${d.wdMilkH}時間` : ''].filter(Boolean).join(' ');
+    const cold = d.storage && /冷所|冷蔵|冷凍|凍結|要冷/.test(d.storage) ? `❄${/冷凍/.test(d.storage) ? '冷凍' : /冷蔵/.test(d.storage) ? '冷蔵' : '冷所'}` : '';
+    const sub = [u.desc, wd, cold, +d.threshold > 0 ? `${_vsFmt(d, +d.threshold)}以下で要発注` : ''].filter(Boolean).join('｜');
+    return `<div class="vs-row" onclick="vsOpenDrug('${E(x.id)}')"><div style="min-width:0;flex:1;"><div class="vs-nm">${E(d.name)}</div>${sub ? `<div class="vs-sub">${E(sub)}</div>` : ''}</div>
+      <div class="vs-right"><div class="vs-st ${lv}">${E(_vsFmt(d, x.st))}</div>${badge(lv, d)}</div></div>`; };
+  box.innerHTML = `<style>
+    .vs-top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;}
+    .vs-top input{flex:1;min-width:150px;margin:0;font-size:14px;}
+    .vs-chip{font-size:13px;padding:7px 12px;border-radius:16px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;white-space:nowrap;}
+    .vs-chip.on{border-color:var(--warn);color:var(--warn);font-weight:700;}
+    .vs-cat{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1px;padding:10px 2px 4px;border-bottom:1px solid var(--border);margin-bottom:4px;}
+    .vs-row{display:flex;gap:10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--border);cursor:pointer;}
+    .vs-nm{font-size:14.5px;font-weight:700;overflow-wrap:anywhere;}
+    .vs-sub{font-size:11.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;}
+    .vs-right{text-align:right;flex:0 0 auto;max-width:46%;}
+    .vs-st{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;overflow-wrap:anywhere;}
+    .vs-st.ok{color:var(--text);} .vs-st.low{color:var(--warn);} .vs-st.out{color:var(--danger);}
+    .vs-b{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin-top:3px;border:1px solid currentColor;}
+    .vs-low{color:var(--warn);} .vs-out{color:var(--danger);}
+  </style>
+  <div class="vs-top"><input type="search" placeholder="🔍 薬の名前で探す" value="${E(_vsQ)}" oninput="_vsQ=this.value;clearTimeout(window._vsT);window._vsT=setTimeout(()=>{renderVetStock();const i=document.querySelector('.vs-top input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)">
+    <button type="button" class="vs-chip ${_vsLowOnly ? 'on' : ''}" onclick="_vsLowOnly=!_vsLowOnly;renderVetStock()">⚠ 要発注・在庫切れ ${lowN ? lowN + '品' : ''}</button></div>
+  ${cats.length ? cats.map(c => `<div class="vs-cat">${E(c)}（${grp[c].length}）</div>${grp[c].map(row).join('')}`).join('') : `<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px;">${_vsLowOnly ? '要発注・在庫切れの薬はありません' : '該当する薬がありません'}</div>`}
+  <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;">薬を押すと、入荷・数え直し・最近の出入りが見られます。薬の登録・要発注のめやすの変更は、今は「💊 薬品管理」で行ってください。</div>`;
+}
+const VS_MV_LABEL = { in: '入荷', use: '使用', dispense: '置き薬', dispose: '廃棄', adjust: '数え直し', drug: '登録' };
+function vsOpenDrug(id) {
+  const d = (_vfData().drugs || {})[id]; if (!d) return;
+  const E = _stEsc, st = _vsStock(id), u = _vsUnits(d), f = _vsForm(d), lv = _vsLevel(d, st);
+  const mv = Object.entries(_vfData().movements || {}).filter(([k, m]) => m && m.drugId === id).sort((a, b) => String(b[1].date || '').localeCompare(String(a[1].date || '')) || String(b[0]).localeCompare(String(a[0]))).slice(0, 12);
+  const cowNm = m => m.cowId ? `${m.cowId}${(() => { try { const n = cowDisplayName(m.cowId); return n ? ' ' + n : ''; } catch (e) { return ''; } })()}` : '';
+  document.getElementById('vs-modal')?.remove();
+  const el = document.createElement('div'); el.id = 'vs-modal'; el.className = 'modal-overlay open';
+  el.innerHTML = `<div class="modal" style="max-width:520px;">
+    <div class="modal-header" style="display:flex;flex-wrap:nowrap;align-items:flex-start;gap:8px;"><div class="modal-title" style="flex:1;min-width:0;overflow-wrap:anywhere;">📦 ${E(d.name)}</div><button class="modal-close" style="flex:0 0 auto;" onclick="document.getElementById('vs-modal').remove()">✕</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><span style="font-size:12px;color:var(--muted);">今の在庫${u.desc ? `（${E(u.desc)}）` : ''}</span>
+      <span style="font-size:22px;font-weight:800;font-family:'JetBrains Mono',monospace;color:${lv === 'out' ? 'var(--danger)' : lv === 'low' ? 'var(--warn)' : 'var(--text)'};">${E(_vsFmt(d, st))}${lv === 'out' ? ' <span class="vs-b vs-out" style="font-size:12px;">在庫切れ</span>' : lv === 'low' ? ' <span class="vs-b vs-low" style="font-size:12px;">要発注</span>' : ''}</span></div>
+    <div style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:10px;">
+      <button type="button" id="vs-m-in" onclick="vsMode('in')" style="flex:1;padding:9px;border:none;font-size:14px;font-weight:800;cursor:pointer;">＋ 入荷した</button>
+      <span style="width:1px;background:var(--border);"></span>
+      <button type="button" id="vs-m-count" onclick="vsMode('count')" style="flex:1;padding:9px;border:none;font-size:14px;font-weight:600;cursor:pointer;">🔢 今の数を数えた</button></div>
+    <div id="vs-desc" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+      <label style="flex:1;min-width:120px;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;"><span id="vs-qlab">${E(u.big)}の数</span><input id="vs-q" type="number" inputmode="decimal" min="0" step="1" style="margin:4px 0 0;font-size:16px;"></label>
+      <label id="vs-subw" style="flex:1;min-width:120px;font-size:12px;color:var(--muted);display:none;text-transform:none;letter-spacing:0;"><span id="vs-sublab"></span><input id="vs-sub" type="number" inputmode="decimal" min="0" step="0.1" style="margin:4px 0 0;font-size:16px;"></label>
+      <label id="vs-datew" style="flex:1;min-width:140px;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;">入荷した日<input id="vs-date" type="date" value="${today()}" style="margin:4px 0 0;font-size:15px;"></label></div>
+    <input id="vs-memo" placeholder="メモ（仕入れ先・ロットなど）" style="margin:8px 0 0;font-size:14px;">
+    <button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="vsSave('${E(id)}')">保存する</button>
+    <div style="font-size:12px;font-weight:700;color:var(--muted);margin:16px 0 4px;">最近の出入り</div>
+    ${mv.length ? mv.map(([k, m]) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border);font-size:12.5px;">
+      <span style="min-width:0;overflow-wrap:anywhere;"><span style="color:var(--muted);">${E(String(m.date || '').slice(5).replace('-', '/'))}</span>　<b>${E(VS_MV_LABEL[m.type] || m.type || '')}</b>　${E([cowNm(m), m.memo || ''].filter(Boolean).join('　'))}</span>
+      <span style="white-space:nowrap;font-family:'JetBrains Mono',monospace;color:${(+m.qty || 0) < 0 ? 'var(--muted)' : 'var(--text)'};">${(+m.qty || 0) > 0 ? '＋' : ''}${E(String(Math.round((+m.qty || 0) * 10) / 10))}${E(u.small || u.big)}</span></div>`).join('') : '<div style="font-size:12px;color:var(--muted);">まだ出入りの記録がありません</div>'}
+  </div>`;
+  document.body.appendChild(el);
+  window._vsCur = { id, f, u }; vsMode('in');
+}
+function vsMode(m) {
+  const c = window._vsCur; if (!c) return; c.mode = m;
+  const on = (id, y) => { const b = document.getElementById(id); if (b) { b.style.background = y ? '#0d2a1a' : 'var(--bg3)'; b.style.color = y ? 'var(--accent)' : 'var(--text)'; b.style.fontWeight = y ? 800 : 600; } };
+  on('vs-m-in', m === 'in'); on('vs-m-count', m === 'count');
+  const u = c.u, f = c.f, sw = document.getElementById('vs-subw'), dw = document.getElementById('vs-datew');
+  document.getElementById('vs-desc').textContent = m === 'in' ? '新しく仕入れた分を足します' : '今ある数を入れると、記録の在庫との差を「数え直し」として直します（日付は今日）';
+  document.getElementById('vs-qlab').textContent = m === 'in' ? `入荷した${u.big}の数${u.desc ? `（${u.desc}）` : ''}` : `今ある${u.big}の数${u.desc ? `（${u.desc}）` : ''}`;
+  const q = document.getElementById('vs-q'); q.step = (!u.small && !['bottle', 'sachet'].includes(f)) ? '0.1' : '1';
+  // 端数：入荷のときはバイアル・点滴の「開封済みの残り」、数え直しのときは開けている分（ml・A・包）
+  const showSub = u.small && (m === 'count' || f === 'vial' || f === 'drip');
+  sw.style.display = showSub ? '' : 'none';
+  if (showSub) document.getElementById('vs-sublab').textContent = m === 'count' ? `開けている分（${u.small}）` : `開封済みの残り（${u.small}）`;
+  dw.style.display = m === 'in' ? '' : 'none';
+}
+async function vsSave(id) {
+  const c = window._vsCur, d = (_vfData().drugs || {})[id]; if (!c || !d) return;
+  const q = parseFloat(document.getElementById('vs-q').value) || 0, sub = parseFloat(document.getElementById('vs-sub')?.value) || 0;
+  const memo = (document.getElementById('vs-memo').value || '').trim(), u = c.u, f = c.f;
+  const up = {}, now = Date.now(), r = x => Math.round(x * 100) / 100;
+  if (c.mode === 'count') {
+    if (!(q > 0 || sub > 0) && !(await appConfirm('在庫を0にしますか？', { ok: '0にする' }))) return;
+    const target = r(q * u.per + sub), diff = r(target - _vsStock(id));
+    if (!diff) { appAlert('記録の在庫と同じです（直すところはありません）'); return; }
+    up['movements/mov_' + now] = { drugId: id, type: 'adjust', qty: diff, date: today(), memo: `棚卸し（→${q}${u.big}${u.small && sub ? `と${sub}${u.small}` : ''}）${memo ? '／' + memo : ''}` };
+  } else {
+    if (!(q > 0 || sub > 0)) { appAlert('入荷した数を入れてください'); return; }
+    const date = document.getElementById('vs-date').value || today();
+    if (q > 0) up['movements/mov_' + now] = { drugId: id, type: 'in', qty: r(q * u.per), date, memo: `${q}${u.big}${memo ? '／' + memo : ''}` };
+    if (sub > 0) up['movements/mov_' + (now + 1)] = { drugId: id, type: 'in', qty: sub, date, memo: '開封済み残量' };
+  }
+  if (_vfWrite(up) === false) return;
+  document.getElementById('vs-modal')?.remove();
+  const mh = document.getElementById('vet-mode'); if (mh) mh.innerHTML = _vfModeHTML();
+  renderVetStock();
+  appAlert(`${d.name}：${c.mode === 'count' ? '在庫を直しました' : '入荷を記録しました'}（今の在庫 ${_vsFmt(d, _vsStock(id))}）`);
+}
+
 // 薬品タブ（薬品管理ツールをそのまま埋め込む）
 function openVetTab(cowId) {
   if (cowId) {
@@ -14377,7 +14514,8 @@ function openVetTab(cowId) {
   }
   startVetSync();
   const mh = document.getElementById('vet-mode'); if (mh) mh.innerHTML = _vfModeHTML();
-  if (_vfOn() && !(_vfClinic() && _vfMode === 'tool')) { renderFarmVet(cowId); return; }   // 繁殖管理の中で薬を記録する（小原農場は切り替えで薬品管理も開ける）
+  if (_vfClinic() && _vfMode === 'stock' && !cowId) { renderVetStock(); return; }   // ★ 版0358：在庫（繁殖管理の中で見る・入荷を入れる）
+  if (_vfOn() && !(_vfClinic() && _vfMode === 'tool')) { if (_vfClinic() && _vfMode === 'stock') { _vfMode = 'treat'; const mh2 = document.getElementById('vet-mode'); if (mh2) mh2.innerHTML = _vfModeHTML(); } renderFarmVet(cowId); return; }   // 繁殖管理の中で薬を記録する（小原農場は切り替えで薬品管理も開ける）
   { const b = document.getElementById('farm-vet'); if (b) b.innerHTML = ''; const fr0 = document.getElementById('vet-frame'); if (fr0) fr0.style.display = ''; const t0 = document.getElementById('vet-page-title'); if (t0) t0.textContent = '💊 薬品管理'; const l0 = document.getElementById('vet-page-extlink'); if (l0) l0.style.display = ''; }
   renderVetSummary();
   const fr = document.getElementById('vet-frame');
@@ -40795,7 +40933,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120357';
+const APP_BUILD = '2026120358';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -41771,6 +41909,8 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     const calfN = n('calves-move-badge'), semN = n('semen-low-badge'), chkN = n('check-badge');
     if (calfN) lines.push(`<div class="ln" onclick="switchTab('calves')"><span>生後4か月超の子牛 ${calfN}頭（離乳検討）</span><span style="color:#64748b;">›</span></div>`);
     if (semN) lines.push(`<div class="ln" onclick="switchTab('semen')"><span>精液の在庫が少ない ${semN}種</span><span style="color:#64748b;">›</span></div>`);
+    // ★ 版0358：薬の要発注（診療所のツールだけ。押すと在庫の「要発注・在庫切れ」を開く）
+    try { if (typeof _vfClinic === 'function' && _vfClinic() && window._vetLoaded) { const dn = _vsLowList().length; if (dn) lines.push(`<div class="ln" onclick="_vsLowOnly=true;vfSetMode('stock');switchTab('vet')"><span>💊 薬の在庫が少ない ${dn}品（要発注）</span><span style="color:#64748b;">›</span></div>`); } } catch (e) {}
     if (chkN) lines.push(`<div class="ln" onclick="switchTab('check')"><span>🔔 そのほかの要確認 ${chkN}件</span><span style="color:#64748b;">›</span></div>`);
     const blocks = ['calving-alerts', 'kyoreikai-alert', 'today-heat'].filter(id => { const e = $(id); return e && e.innerHTML.trim(); }).length;
     const total = blocks + lines.length;
