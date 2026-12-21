@@ -13042,10 +13042,11 @@ function _vtClinicHTML() {
       <select class="vt-okb" data-i="${i}" style="width:auto;font-size:14px;"><option value="">${E(_vtBig(x) || '本')}</option>${+x.perBox > 0 ? `<option value="box" ${o.box ? 'selected' : ''}>箱</option>` : ''}</select>
       <button type="button" class="st-act" onclick="vtSet('okiDel',${i})">✕</button></div>`; }).join('');
   return `<div style="border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:10px 0 4px;background:var(--bg3);">
-    <div style="font-size:13px;font-weight:800;">🩺 カルテの記録（病名・バイタル・現症・転帰）</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><div style="font-size:13px;font-weight:800;">🩺 カルテの記録（病名・バイタル・現症・転帰）</div><span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="st-act" onclick="vtCaseMenu()">📑 事例テンプレート</button><button type="button" class="st-act" onclick="vtAbxGuide()">💊 抗生剤ガイド</button></span></div>
     ${lab('病名')}<select id="vt-large" onchange="vtSet('large',this.value)" style="${sel}margin-bottom:6px;"><option value="">大分類を選ぶ</option><option value="__frequent__" ${L === '__frequent__' ? 'selected' : ''}>★ よく使う病名</option>${Object.entries(VT_DISEASE_CATEGORIES).sort((a, b) => a[0].localeCompare(b[0])).map(([k, c]) => `<option value="${k}" ${L === k ? 'selected' : ''}>${k}：${E(c.name)}</option>`).join('')}</select>
     ${F.vtCodeAuto && F.vtCode ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">「どうした？」のボタンから入れました。ちがうときは選び直してください</div>` : ''}
     ${smalls.length ? `<select id="vt-code" onchange="vtSet('code',this.value)" style="${sel}"><option value="">病名を選ぶ</option>${smalls.map(x => `<option value="${x.code}" ${F.vtCode === x.code ? 'selected' : ''}>${x.code}：${E(x.name)}</option>`).join('')}</select>` : ''}
+    ${_vtPresetHTML()}
     ${lab('バイタル（任意）')}<div style="display:flex;gap:6px;">${[['vt-t', 'T 体温℃', F.temp], ['vt-p', 'P 脈拍', F.vtP], ['vt-r', 'R 呼吸数', F.vtR]].map(([id, ph, v]) => `<label style="flex:1;min-width:0;font-size:11px;color:var(--muted);">${ph}<input id="${id}" type="number" inputmode="decimal" step="any" value="${E(v || '')}" style="width:100%;font-size:15px;margin-top:2px;"></label>`).join('')}</div>
     ${lab('稟告')}<input id="vt-rin" value="${E(F.vtRin || '')}" placeholder="例：下痢・食欲がない" style="${sel}">
     ${pr && pr.patterns.length > 1 ? `${lab('診察パターン')}<div style="display:flex;gap:6px;flex-wrap:wrap;">${pr.patterns.map((pt, i) => `<button type="button" onclick="vtSet('pat',${i})" class="st-act" style="${(F.vtPat || 0) === i ? 'border-color:var(--accent);color:var(--accent);font-weight:800;' : ''}">${E(pt.label)}</button>`).join('')}</div>` : ''}
@@ -13606,6 +13607,378 @@ function _vtPrintInvSheet() {   // 薬品管理ツールの printInventorySheet 
   w.document.close();
 }
 
+// ===== 💊 病名ごとの薬・事例テンプレート・抗生剤ガイド（版0366：薬品管理ツールの表をそのまま写したもの） =====
+const VT_ABX_SUBNAME = {
+  'アンフェニコール系': 'フロルフェニコール',
+  'セフェム系': '第3世代セフェム・βラクタム',
+  'キノロン系': 'フルオロキノロン',
+  'ペニシリン系': 'アミノペニシリン/ペニシリンG',
+  'マクロライド系': 'ツラスロマイシン/チルミコシン等',
+  'テトラサイクリン系': 'オキシテトラサイクリン等',
+  'アミノグリコシド系': 'カナマイシン/ストレプトマイシン等',
+};
+const VT_ABX_GUIDE = [
+  { code:'031404', name:'肺炎（細菌性）', abx:true, sections:[
+    ['first','抗生剤 第一選択','フロルガン／ニューフロール450／レスフロール（アンフェニコール系）・エクセネルRTU EZ（セフェム系）'],
+    ['next','マイコ疑い・群発','ドラクシン／ドラクシンKP／チルモベット300（マクロライド系）'],
+    ['last','反応不良の切り札（温存）','マルボロック10%／フォーシル（キノロン系）'],
+    ['support','消炎・解熱','メロキシカム2%（第一選択）／フルニキシン（＝フォーベット）／ネオアス。重症の強い炎症は水溶性デキサ短期'],
+    ['support','気管支拡張・呼吸','ジプロフィリン注（気管支拡張）／テラプチク（呼吸促進）'],
+    ['support','補液','脱水時に酢酸リンゲル・生食'],
+  ], note:'起因菌はパスツレラ/マンヘミア/マイコプラズマ等。重症は早期に有効薬＋消炎剤。'},
+
+  { code:'045501', name:'腸炎（感染性）・子牛下痢症', abx:true, sections:[
+    ['first','抗生剤 第一選択','アンピシリンゾル20%（ペニシリン系）。経口→動物用CTC10%散KS'],
+    ['next','大腸菌狙いを強めたい','アモキシシリン可溶散（経口・消化管内濃度が高い）'],
+    ['main','★本命＝補液・電解質','酢酸リンゲルV／等張リンゲル糖V1000／動物用生食／重曹注NZ（アシドーシス補正）'],
+    ['support','栄養補液','アミパレン10%／イントラリポス10%／ビタミンB1加ブドウ糖'],
+    ['support','整腸・止瀉','ビオペア／ビオエンチ／ビスキノン末／新中森獣医散'],
+    ['support','胃粘膜保護','ノイエル細粒40%'],
+    ['support','消炎（発熱時）','メロキシカム2%'],
+  ], note:'本命は支持療法（補液・脱水補正・生菌剤）。同系統2剤併用は無意味。'},
+
+  { code:'070503', name:'急性乳房炎（大腸菌）', abx:true, sections:[
+    ['first','グラム陰性（大腸菌）疑い','エクセネルRTU EZ（セフェム系）／マルボロック10%（キノロン系）'],
+    ['next','グラム陽性（連鎖球菌・黄ブ菌）疑い','結晶ペニシリンG／懸濁性プロカインペニシリンG'],
+    ['support','消炎・解熱','フルニキシン（＝フォーベット・抗内毒素作用が強い→大腸菌性に有用）／メロキシカム2%'],
+    ['support','補液','重症・脱水時に酢酸リンゲル大量'],
+    ['support','局所','搾りきり'],
+  ], note:'起因菌で系統が変わる。乳汁性状・CMT・培養で推定。軽症カタルは搾りきり＋経過観察も。'},
+
+  { code:'063201', name:'子宮内膜炎（急性カタル性）', abx:true, sections:[
+    ['first','抗生剤（全身）','エクセネルRTU EZ／アンピシリンゾル20%'],
+    ['support','子宮収縮・内容排出','レジプロン（PG）／動物用アトニン-0（オキシトシン）'],
+    ['support','消炎（発熱時）','メロキシカム2%'],
+  ], note:'PGF併用で子宮内容排出を促す。発熱・全身症状の有無で全身投与を判断。'},
+
+  { code:'051802', name:'尿石症（膀胱結石）', abx:true, sections:[
+    ['next','抗生剤（二次感染・膀胱炎合併時のみ）','アンピシリンゾル20%／エクセネルRTU EZ'],
+    ['main','★本命','閉塞解除・尿路管理・飲水促進、ウロストン（尿石溶解）'],
+    ['support','消炎・鎮痙','メロキシカム2%／パドリニウム（鎮痙）'],
+  ], note:'本質は閉塞解除・尿路管理。抗生剤は感染合併時の補助。'},
+
+  { code:'140601', name:'皮膚炎（感染症）', abx:true, sections:[
+    ['first','抗生剤 第一選択','結晶／懸濁性プロカインペニシリンG・エクセネルRTU EZ'],
+    ['next','範囲が広い・全身性','OTC注10%（テトラサイクリン系）'],
+    ['support','局所','動物用イソジン液（消毒）／プロセーブ（皮膚保護）／カンメルブルー'],
+    ['support','消炎・止痒','メロキシカム2%／必要時プレドニン（中等度の抗炎症）'],
+  ], note:'局所処置（洗浄・外用）を基本に、感染が深い/広い時に全身抗菌。'},
+
+  // ===== 抗生剤 基本不要の病態（周辺薬は商品名で） =====
+  { code:'121300', name:'白筋症', abx:false, sections:[
+    ['main','★本命','イーエスイー／ビタミンイー注（VE・セレン補給）'],
+  ], note:'VE・セレン欠乏による筋障害。抗生剤は不要（二次感染がなければ）。'},
+
+  { code:'062400', name:'鈍性発情', abx:false, sections:[
+    ['main','★本命（繁殖ホルモン）','コンサルタン（GnRH）／レジプロン（PG）／シダー1900・プリットデルタ（P4）／ゴナトロピン3000／アントリンR10'],
+  ], note:'ホルモン療法が主。抗生剤は不要。'},
+
+  { code:'081900', name:'胎盤停滞', abx:false, sections:[
+    ['main','★本命','自然排出待ち＋子宮管理、レジプロン（PG）／動物用アトニン-0（オキシトシン）'],
+    ['next','抗生剤（発熱・内膜炎併発時のみ）','エクセネル等＋メロキシカム2%'],
+  ], note:'発熱・敗血症兆候・子宮内膜炎併発時のみ抗生剤を検討。'},
+
+  { code:'080606', name:'難産（陣痛異常）', abx:false, sections:[
+    ['main','★本命（産科処置）','動物用アトニン-0（陣痛）／動物用ホーリン50（頸管弛緩）'],
+    ['next','抗生剤・消炎（娩出後の損傷・感染時）','抗生剤＋フルニキシン'],
+    ['support','注意','分娩関連の低カル併発に注意（カルマデックス／ニューグロンプラス）'],
+  ], note:'産科処置が主。娩出後の子宮/産道損傷・感染リスク時に抗生剤を検討。'},
+
+  { code:'081200', name:'分娩遅延（長期在胎）', abx:false, sections:[
+    ['main','★本命（分娩誘起）','水溶性デキサ＋レジプロン（PG）／オバホルモン注'],
+  ], note:'ホルモンで分娩誘起。抗生剤は基本不要。'},
+
+  { code:'092400', name:'新生子仮死（呼吸障害）', abx:false, sections:[
+    ['main','★本命（蘇生）','テラプチク（呼吸刺激）・保温・気道確保'],
+    ['next','抗生剤（誤嚥性肺炎リスク時）','—'],
+  ], note:'蘇生が主。誤嚥性肺炎リスク時に抗生剤を検討。'},
+
+  { code:'045300', name:'腸捻転', abx:false, sections:[
+    ['main','★本命','外科的整復'],
+    ['support','補液','ショック対策に酢酸リンゲル大量輸液'],
+    ['support','消炎・抗菌','フルニキシン／開腹・腹膜炎リスク時に抗生剤'],
+    ['support','鼓脹合併','ガスナインS（泡沫性鼓脹の消泡）'],
+  ], note:'外科整復が本命。開腹・腹膜炎リスク時に抗生剤を併用。'},
+
+  { code:'131900', name:'捻挫', abx:false, sections:[
+    ['main','★本命','消炎・鎮痛（メロキシカム2%／ネオアス）、安静、冷却/温罨法'],
+  ], note:'開放創・感染がなければ抗生剤は不要。'},
+
+  { code:'121900', name:'低カルシウム血症', abx:false, sections:[
+    ['main','★本命（Ca製剤・緩徐静注）','カルマデックス注／ニューグロンプラス'],
+    ['support','Mg併用','マグゾール注（低Mg併発時）'],
+  ], note:'カルシウム製剤の緩徐静注。高用量は心機能に注意。抗生剤は不要。'},
+
+  { code:'122000', name:'マグネシウム欠乏症', abx:false, sections:[
+    ['main','★本命','動物用マグゾール注（硫酸Mg・皮下）'],
+    ['support','Ca併用','カルマデックス／ニューグロンプラス（低Ca併発時）'],
+  ], note:'マグネシウム補給。抗生剤は不要。'},
+
+  { code:'080300', name:'乳熱', abx:false, sections:[
+    ['main','★本命（Ca製剤・緩徐静注）','カルマデックス注／ニューグロンプラス'],
+    ['support','Mg併用','マグゾール注'],
+  ], note:'カルシウム製剤の補給（低カルと同様）。抗生剤は不要。'},
+];
+const VT_ANTIINF_GUIDE = `
+  <div style="border:1px solid var(--info);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--bg3);">
+    <div style="font-weight:700;font-size:12px;margin-bottom:5px;color:var(--info);">💉 消炎・解熱・鎮痛の使い分け</div>
+    <div style="font-size:11px;line-height:1.6;">
+      ・<b>メロキシカム2%</b>（NSAIDs）：1日1回・長時間作用。発熱・疼痛・慢性炎症に幅広く。第一選択<br>
+      ・<b>フルニキシン注5%＝フォーベット50</b>（同一成分・後発/先発の違いのみ、どちらか一方）：抗内毒素作用が強く速効。大腸菌性乳房炎・腸捻転・重度感染など内毒素血症を伴う急性重症に<br>
+      ・<b>ネオアス注射液</b>：軽〜中等度の発熱・疼痛の対症<br>
+      ・<b>プレドニン</b>（ステロイド）：中等度の抗炎症・抗アレルギー。皮膚炎・関節炎等。デキサより穏やか<br>
+      ・<b>水溶性デキサ「KS」</b>（ステロイド）：強力・即効。重症肺炎・ショック・強い炎症に短期限定。感染時は抗生剤併用、妊娠末期は分娩誘発に注意
+    </div>
+  </div>`;
+const VT_ABX2_GUIDE = `
+  <div style="border:1px solid var(--info);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--bg3);">
+    <div style="font-weight:700;font-size:12px;margin-bottom:5px;color:var(--info);">🧫 抗生剤 2択の使い分け</div>
+    <div style="font-size:11px;line-height:1.6;">
+      ・<b>アンフェニコール系（フロルガン等） vs セフェム系（エクセネル）</b>：休薬が短いエクセネル（食肉12日・搾乳12h）は出荷が近い牛・泌乳牛に有利<br>
+      ・<b>ドラクシン vs チルモベット</b>：ドラクシンは単回長時間。チルモベットは皮下のみ・心毒性注意（人の誤注射に警戒）<br>
+      ・<b>マルボロック vs フォーシル</b>：どちらもキノロン。休薬が最短のフォーシル（食肉3日）は出荷直前の牛に<br>
+      ・<b>結晶ペニシリンG vs 懸濁性プロカインペニシリンG</b>：結晶は静注・即効/高濃度（急性重症）、プロカインは筋注・持続（維持・反復）<br>
+      ・<b>乳房炎の陰性/陽性</b>：大腸菌（陰性）→エクセネル/マルボ、連鎖球菌・黄ブ菌（陽性）→ペニシリンG
+    </div>
+  </div>`;
+const VT_DRUG_PRESETS = {
+  "062400": {  // 鈍性発情（ホルモン処置）
+    pairs: [
+      { label:"P4製剤（どちらか）", a:{name:"シダー1900", qty:1, unit:"個"}, b:{name:"プリットデルタ", qty:1, unit:"個"} },
+    ],
+    singles: [
+      {name:"レジプロン", qty:2, checked:false},
+      {name:"オバホルモン注", qty:1, checked:false},
+      {name:"コンサルタン注射液", qty:2, checked:false},
+      {name:"ゴナトロピン3000", qty:2.5, checked:false},
+    ],
+  },
+  "045300": {  // 腸捻転
+    singles: [
+      {name:"パドリニウム", qty:0, checked:true},
+      {name:"アンピシリンゾル20%「KS」", qty:0, checked:false},
+    ],
+    drip: {
+      label:"点滴",
+      bases:["等張リンゲル糖V注1000","酢酸リンゲルV注射液","動物用生食V注射液","ビタミンB1加ブドウ糖Ｖ注射液5%","ビタミンB1加ブドウ糖Ｖ注射液40%","アミパレン輸液10%400ml","イントラリポス輸液10%250ml","重曹注NZ"],
+      additives:[
+        {name:"バソラミン注", qty:5},
+        {name:"レスチオン", qty:15},
+        {name:"フルスル注", qty:10},
+        {name:"UDCA注射液2.5%「KS」", qty:5},
+      ]
+    }
+  },
+  "131900": {  // 跛行・捻挫
+    singles: [
+      {name:"カンメルブルー(L)", qty:0, checked:true, noStock:true, note:"塗布（在庫減算なし）"},
+      {name:"メロキシカム2%注射液", qty:0, checked:false},
+      {name:"懸濁性プロカインペニシリンG", qty:0, checked:false},
+    ],
+  },
+  "140601": {  // 外傷
+    singles: [
+      {name:"プロセーブ", qty:0, checked:true},
+      {name:"懸濁性プロカインペニシリンG", qty:0, checked:false},
+    ],
+  },
+  "081200": {  // 分娩遅延（長期在胎）
+    singles: [
+      {name:"水溶性デキサ注「KS」", qty:0, checked:false, note:"分娩誘起"},
+      {name:"レジプロン", qty:0, checked:false, note:"分娩誘起（PG）"},
+      {name:"オバホルモン注", qty:0, checked:false, note:"子宮頸管拡張"},
+    ],
+  },
+  "092400": {  // 新生子仮死（呼吸障害）
+    singles: [
+      {name:"テラプチク", qty:0, checked:false, note:"呼吸促進・蘇生"},
+    ],
+  },
+  "081900": {  // 胎盤停滞
+    singles: [
+      {name:"レジプロン", qty:0, checked:false},
+      {name:"懸濁性プロカインペニシリンG", qty:15, checked:false, note:"3日間投与"},
+    ],
+  },
+  "063201": {  // 子宮内膜炎
+    singles: [
+      {name:"レジプロン", qty:0, checked:false},
+      {name:"懸濁性プロカインペニシリンG", qty:15, checked:false},
+      {name:"動物用イソジン液500ml", qty:0, checked:false, note:"子宮内注入"},
+    ],
+  },
+  "121300": {  // 起立不能・白筋症
+    singles: [
+      {name:"イーエスイー", qty:2, checked:false},
+      {name:"ビタミンイー注", qty:0, checked:false},
+      {name:"ビタフラルフォルテ", qty:0, checked:false},
+      {name:"水溶性デキサ注「KS」", qty:0, checked:false},
+    ],
+    drip: {
+      label:"点滴",
+      bases:["等張リンゲル糖V注1000","酢酸リンゲルV注射液","動物用生食V注射液","ビタミンB1加ブドウ糖Ｖ注射液5%","ビタミンB1加ブドウ糖Ｖ注射液40%","アミパレン輸液10%400ml","イントラリポス輸液10%250ml","重曹注NZ"],
+      additives:[
+        {name:"バソラミン注", qty:5},
+        {name:"レスチオン", qty:15},
+        {name:"フルスル注", qty:10},
+        {name:"UDCA注射液2.5%「KS」", qty:5},
+      ]
+    }
+  },
+  "045501": {  // 腸炎（感染性）
+    singles: [
+      {name:"アンピシリンゾル20%「KS」", qty:2.5, checked:true, note:"抗生剤 3日間投与"},
+      {name:"メロキシカム2%注射液", qty:1, checked:false},
+    ],
+    drip: {
+      label:"点滴",
+      bases:["等張リンゲル糖V注1000","酢酸リンゲルV注射液","動物用生食V注射液","ビタミンB1加ブドウ糖Ｖ注射液5%","ビタミンB1加ブドウ糖Ｖ注射液40%","アミパレン輸液10%400ml","イントラリポス輸液10%250ml","重曹注NZ"],
+      additives:[
+        {name:"バソラミン注", qty:5},
+        {name:"レスチオン", qty:15},
+        {name:"フルスル注", qty:10},
+        {name:"UDCA注射液2.5%「KS」", qty:5},
+      ]
+    }
+  }
+};
+const VT_PNEUMONIA_DRUG_PRESET = {
+  patterns: [
+    {
+      label: "①熱なし",
+      groups: [
+        {type:"pair", label:"主抗菌薬", a:{name:"フロルガン", qty:1, days3:false, note:"ワンショット"}, b:{name:"ニューフロール450注射液", qty:1, days3:true}, defaultA:true},
+        {type:"pair", label:"併用抗菌薬", a:{name:"ドラクシンKP", qty:1, days3:false}, b:{name:"チルモベット300注", qty:1, days3:false}, defaultA:true},
+        {type:"single", name:"ジプロフィリン注300MG15%", qty:2, checked:false},
+        {type:"single", name:"メロキシカム2%注射液", qty:1, checked:false},
+      ]
+    },
+    {
+      label: "②熱あり(39.6+)",
+      groups: [
+        {type:"pair", label:"主抗菌薬", a:{name:"レスフロール", qty:1, days3:false, note:"ワンショット・解熱成分入り"}, b:{name:"ニューフロール450注射液", qty:1, days3:true}, defaultA:true},
+        {type:"pair", label:"併用抗菌薬", a:{name:"ドラクシンKP", qty:1, days3:false}, b:{name:"チルモベット300注", qty:1, days3:false}, defaultA:true},
+        {type:"single", name:"ジプロフィリン注300MG15%", qty:2, checked:false},
+        {type:"antipyretic", label:"解熱剤（ニューフロール選択時）", showWhenB:0, options:[{name:"フルニキシン注5%", qty:2, defaultChecked:true},{name:"水溶性デキサ注「KS」", qty:1, note:"より重症の場合"}]},
+      ]
+    },
+    {
+      label: "③マイコ疑い",
+      groups: [
+        {type:"pair", label:"主抗菌薬（第一選択マルボ）", a:{name:"フォーシル", qty:1, days3:false, note:"ワンショット"}, b:{name:"マルボロック10%", qty:1, days3:true}, defaultA:true},
+        {type:"pair", label:"併用抗菌薬", a:{name:"ドラクシンKP", qty:1, days3:false}, b:{name:"チルモベット300注", qty:1, days3:false}, defaultA:true},
+        {type:"single", name:"ジプロフィリン注300MG15%", qty:2, checked:true},
+        {type:"choice3", label:"解熱剤（1つ選択）", options:[{name:"フルニキシン注5%", qty:2},{name:"メロキシカム2%注射液", qty:1},{name:"水溶性デキサ注「KS」", qty:1}]},
+      ]
+    }
+  ]
+};
+const VT_DOSE_RANGE = {
+  'レスフロール': [0.067, 0.133],
+  'ネオアス注射液': [0.02, 0.05],
+  'ビタミンイー注': [0.04, 0.2],
+  'ビタフラルフォルテ': [0.005, 0.01],
+  'アンピシリンゾル20%「KS」': [0.015, 0.05],
+  'OTC注10%': [0.02, 0.1],
+  '懸濁性プロカインペニシリンG': [0.013, 0.017],
+  '硫酸カナマイシン注射液250': [0.02, 0.04],
+  'バソラミン注': [0.05, 0.25],
+  'レスチオン': [0.4, 0.6],
+  'イプコン注20%': [0.025, 0.05],
+  '動物用スルピリン注40%「KS」': [0.01, 0.025],
+  'パドリニウム': [0.0133, 0.0267],
+};
+const VT_CASE_TEMPLATES = [
+  {
+    id: 'kossetsu_haiyo',
+    label: '🦴 後肢骨折・廃用（安楽殺）',
+    desc: '起立不能・骨折疑い → 鎮痛（スルピリン）→ 廃用',
+    diseaseLarge: '13', diseaseCode: '130401',
+    findings: '右後肢 大腿脛関節（膝関節）部の骨折疑い。骨折部より出血あり。起立不能（自力・介助とも不可）、両後肢開脚。患肢荷重不可、疼痛反応著明。予後不良・治癒困難と判断し、同日廃用（安楽殺）を実施。',
+    drugNames: ['スルピリン'],
+    outcome: '40',
+  },
+];
+function _vtDrugIdByName(n) { const e = Object.entries(_vfData().drugs || {}).find(([, d]) => d && d.name === n); return e ? e[0] : null; }
+function _vtRoundDose(raw) { const i = Math.floor(raw), dg = Math.round((raw - i) * 10); const r = dg <= 2 ? i : dg <= 6 ? i + 0.5 : i + 1; return r < 0.5 ? 0.5 : r; }
+function _vtAutoDose(id) { const d = (_vfData().drugs || {})[id]; if (!d) return null; const w = +(_vfF && _vfF.wt) || 0; if (w <= 0) return null;
+  const r = (+d.doseMinKg > 0 && +d.doseMaxKg > +d.doseMinKg) ? [+d.doseMinKg, +d.doseMaxKg] : VT_DOSE_RANGE[d.name]; if (r) return { q: _vtRoundDose(r[0] * w), t: `幅 ${_vtRoundDose(r[0] * w)}〜${_vtRoundDose(r[1] * w)}mL（${r[0]}〜${r[1]}mL/kg）` };
+  if (+d.dosePerKg > 0) return { q: _vtRoundDose(d.dosePerKg * w), t: `体重から ${d.dosePerKg}mL/kg` }; return null; }
+function _vtDayNum(code) { const F = _vfF, cid = String(F.cow || '').split(/\s/)[0], dt = F.date || today(); if (!cid) return 1;
+  const L = Object.values(_vfData().treatments || {}).filter(t => t && t.cowId === cid && t.diseaseCode === code && t.date && diffDays(dt, t.date) >= 0 && diffDays(dt, t.date) <= 30).sort((a, b) => a.date.localeCompare(b.date));
+  return L.length ? diffDays(dt, L[0].date) + 1 : 1; }
+// 病名を選んだときに出す「この病名でよく使う薬」。押すと下の「使う薬」に入る・もう一度押すと外れる
+function _vtPresetList() {
+  const F = _vfF, code = F.vtCode; if (!code) return null;
+  const out = [];   // {label?, name, qty, note, noStock, grp}
+  if (code === '031404') {
+    const P = VT_PNEUMONIA_DRUG_PRESET, pi = Math.min(F.vtPnP != null ? F.vtPnP : (+F.temp >= 39.6 ? 1 : 0), P.patterns.length - 1);   // 体温が39.6℃以上なら「②熱あり」から
+    (P.patterns[pi].groups || []).forEach((g, gi) => { if (g.type === 'pair') { out.push({ grp: g.label + '（どちらか）', ...g.a, pair: gi }); out.push({ grp: g.label + '（どちらか）', ...g.b, pair: gi }); } else if (g.type === 'single') out.push({ grp: '', ...g }); else if (g.options) g.options.forEach(o => out.push({ grp: g.label || '', ...o, pair: 'c' + gi })); });   // 解熱剤など「1つ選ぶ」の組
+    return { pn: true, pats: P.patterns.map(p => p.label), pi, list: out };
+  }
+  const dp = VT_DRUG_PRESETS[code]; if (!dp) return null;
+  (dp.pairs || []).forEach((p, i) => { out.push({ grp: p.label, ...p.a, pair: 'p' + i }); out.push({ grp: p.label, ...p.b, pair: 'p' + i }); });
+  (dp.singles || []).forEach(x => out.push({ grp: '', ...x }));
+  if (dp.drip) { (dp.drip.bases || []).forEach(b => out.push({ grp: '💧 ' + (dp.drip.label || '点滴') + '（基剤）', name: b, qty: 0 })); (dp.drip.additives || []).forEach(a => out.push({ grp: '💧 ' + (dp.drip.label || '点滴') + '（混注）', ...a })); }
+  return { list: out };
+}
+function _vtPresetHTML() {
+  const P = _vtPresetList(); if (!P) return '';
+  const F = _vfF, E = _stEsc, day = _vtDayNum(F.vtCode), inItems = id => (F.items || []).some(x => x.drugId === id);
+  let lastG = null;
+  const rows = P.list.map((x, i) => { const id = _vtDrugIdByName(x.name), on = id && inItems(id);
+    const auto = id && !(+x.qty > 0) && !x.noStock ? _vtAutoDose(id) : null;
+    let note = x.note || ''; if (/3日間/.test(note)) note = `投与${day}日目` + (day >= 4 ? '（3日間投与済み → 続けるか確認）' : `（3日間投与の${day}/3日目）`);
+    if (auto) note = (note ? note + ' ' : '') + auto.t;
+    const head = x.grp && x.grp !== lastG ? `<div style="font-size:11px;color:var(--muted);margin:6px 0 2px;">${E(x.grp)}</div>` : ''; lastG = x.grp;
+    return head + `<div onclick="${id ? `vtPreset(${i})` : ''}" style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border);cursor:${id ? 'pointer' : 'default'};${id ? '' : 'opacity:.5;'}">
+      <span style="width:20px;height:20px;flex:0 0 auto;border-radius:${x.pair != null ? '50%' : '5px'};border:2px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'var(--accent)' : 'transparent'};color:#000;font-size:12px;font-weight:900;text-align:center;line-height:16px;">${on ? '✓' : ''}</span>
+      <span style="flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere;">${E(x.name)}${id ? '' : '<span style="font-size:11px;color:var(--muted);">（薬品に登録がありません）</span>'}${note ? `<br><span style="font-size:11px;color:${day >= 4 && /3日間/.test(x.note || '') ? 'var(--danger)' : 'var(--warn)'};">${E(note)}</span>` : ''}</span>
+      <span style="font-size:12px;color:var(--muted);white-space:nowrap;">${x.noStock ? '塗布' : (+x.qty > 0 ? x.qty : auto ? auto.q : '') + (x.unit || '')}</span></div>`; }).join('');
+  return `<div style="border:1px solid var(--info);border-radius:8px;padding:6px 8px;margin-top:8px;">
+    <div style="font-size:12px;font-weight:800;color:var(--info);">💊 この病名でよく使う薬（押すと「使う薬」に入る）</div>
+    ${P.pn ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px;">${P.pats.map((l, i) => `<button type="button" class="st-act" onclick="vtSetPn(${i})" style="${P.pi === i ? 'border-color:var(--accent);color:var(--accent);font-weight:800;' : ''}">${E(l)}</button>`).join('')}</div>` : ''}
+    ${rows}</div>`;
+}
+function vtSetPn(i) { _vfSnap(); _vfF.vtPnP = i; renderFarmVet(); }
+function vtPreset(i) {
+  _vfSnap(); const F = _vfF, P = _vtPresetList(); if (!P) return; const x = P.list[i]; const id = _vtDrugIdByName(x.name); if (!id) return;
+  F.items = F.items || [];
+  if (F.items.some(it => it.drugId === id)) { F.items = F.items.filter(it => it.drugId !== id); renderFarmVet(); return; }
+  if (x.pair != null) { const others = P.list.filter(y => y.pair === x.pair && y !== x).map(y => _vtDrugIdByName(y.name)).filter(Boolean); F.items = F.items.filter(it => !others.includes(it.drugId)); }   // どちらか1つの組は、もう片方を外す
+  const auto = !(+x.qty > 0) && !x.noStock ? _vtAutoDose(id) : null;
+  const d = (_vfData().drugs || {})[id] || {}; let q = +x.qty > 0 ? x.qty : auto ? auto.q : (_vsForm(d) === 'ampoule' ? 1 : '');
+  F.items.push({ drugId: id, qty: x.noStock ? '' : String(q), man: true, ...(x.noStock ? { noStock: true } : {}) });
+  renderFarmVet();
+}
+function vtCaseMenu() {
+  const E = _stEsc; document.getElementById('vtc-modal')?.remove();
+  const el = document.createElement('div'); el.id = 'vtc-modal'; el.className = 'modal-overlay open'; el.style.zIndex = 2350;
+  el.innerHTML = `<div class="modal" style="max-width:480px;"><div class="modal-header" style="display:flex;flex-wrap:nowrap;gap:8px;"><div class="modal-title" style="flex:1;">📑 事例テンプレート</div><button class="modal-close" onclick="document.getElementById('vtc-modal').remove()">✕</button></div>
+    ${VT_CASE_TEMPLATES.map(t => `<div onclick="vtCaseApply('${E(t.id)}')" style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;cursor:pointer;"><div style="font-weight:800;font-size:14px;">${E(t.label)}</div><div style="font-size:12px;color:var(--muted);margin-top:2px;">${E(t.desc || '')}</div></div>`).join('')}</div>`;
+  document.body.appendChild(el);
+}
+function vtCaseApply(id) {
+  const t = VT_CASE_TEMPLATES.find(x => x.id === id); if (!t) return; document.getElementById('vtc-modal')?.remove();
+  _vfSnap(); const F = _vfF; F.kubun = '治療'; F.vtLarge = t.diseaseLarge || _vtLargeOf(t.diseaseCode); F.vtLargeReal = F.vtLarge; F.vtCode = t.diseaseCode || ''; F.vtCodeAuto = false; _vtApplyPreset(F.vtCode, 0);
+  F.vtFreeFind = true; F.vtFind = t.findings || ''; if (t.outcome) { F.vtOut = t.outcome; F.vtOutD = F.date || today(); }
+  const miss = []; (t.drugNames || []).forEach(nm => { const e = Object.entries(_vfData().drugs || {}).find(([, d]) => String(d.name || '').includes(nm)); if (e) { if (!(F.items || []).some(x => x.drugId === e[0])) (F.items = F.items || []).push({ drugId: e[0], qty: '', man: true }); } else miss.push(nm); });
+  renderFarmVet(); if (miss.length) appAlert(`「${miss.join('」「')}」が薬品に見つかりませんでした。薬を選んでください`);
+}
+function vtAbxGuide(all) {
+  const code = _vfF && _vfF.vtCode, lc = { first: 'var(--accent)', next: 'var(--info)', last: 'var(--warn)', support: 'var(--muted)', main: 'var(--accent)' };
+  const card = g => `<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;"><div style="font-weight:800;font-size:13px;margin-bottom:5px;">${g.abx ? '🦠 ' + g.name : g.name + ' <span style="font-size:10px;color:var(--muted);font-weight:400;">（抗生剤は基本不要）</span>'}</div>
+    ${(g.sections || []).map(s => `<div style="display:flex;gap:8px;margin:3px 0;flex-wrap:wrap;"><span style="font-size:11px;color:${lc[s[0]] || 'var(--muted)'};font-weight:800;min-width:120px;">${s[1]}</span><span style="font-size:12.5px;flex:1;min-width:160px;">${s[2]}</span></div>`).join('')}
+    ${g.note ? `<div style="font-size:11px;color:var(--muted);margin-top:5px;border-top:1px solid var(--border);padding-top:5px;">${g.note}</div>` : ''}</div>`;
+  const m = !all && code ? VT_ABX_GUIDE.filter(g => g.code === code) : [];
+  const body = m.length ? m.map(card).join('') + (m.some(g => g.abx) ? (typeof VT_ABX2_GUIDE !== 'undefined' ? VT_ABX2_GUIDE : '') : '') + VT_ANTIINF_GUIDE + `<div style="text-align:center;margin-top:6px;"><button type="button" class="st-act" onclick="vtAbxGuide(true)">ほかの病名のガイドも見る</button></div>`
+    : `<div style="font-size:11px;color:var(--muted);margin-bottom:8px;">病名を選ぶと、その病名のガイドだけ出ます。以下は全部の病名です。</div>` + VT_ABX_GUIDE.map(card).join('') + (typeof VT_ABX2_GUIDE !== 'undefined' ? VT_ABX2_GUIDE : '') + VT_ANTIINF_GUIDE;
+  document.getElementById('vtg-modal')?.remove();
+  const el = document.createElement('div'); el.id = 'vtg-modal'; el.className = 'modal-overlay open'; el.style.zIndex = 2350;
+  el.innerHTML = `<div class="modal" style="max-width:520px;"><div class="modal-header" style="display:flex;flex-wrap:nowrap;gap:8px;"><div class="modal-title" style="flex:1;">💊 抗生剤の使い分けガイド（参考）</div><button class="modal-close" onclick="document.getElementById('vtg-modal').remove()">✕</button></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">あくまで目安です。実際の選択は起因菌・感受性試験・臨床所見に基づき先生の判断で。難治例は培養・感受性試験が最も確実です。</div>${body}</div>`;
+  document.body.appendChild(el);
+}
 // ===== 📄 カルテ印刷（版0362：薬品管理ツールの「家畜診療簿」と同じ様式） =====
 function _vtAllAnimals() {
   const cf = (typeof calves !== 'undefined' ? calves : []).filter(c => c && (c.earTagId || c.nationalId)).map(c => ({ id: c.earTagId || c.id, internalId: c.id, name: c.name || '', nationalId: c.nationalId || '', dob: c.birthDate || c.dob || '', breed: c.breed || '', sex: c.sex || '', isCalf: true }));
@@ -41989,7 +42362,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120365';
+const APP_BUILD = '2026120366';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
