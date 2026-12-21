@@ -15742,8 +15742,8 @@ function _vsUnits(d) { const f = _vsForm(d); switch (f) {
   case 'bottle': return { big: d.unit && d.unit !== 'ml' ? d.unit : '本', small: '', per: 1, desc: '' };
   case 'sachet': return { big: '袋', small: '', per: 1, desc: '' };
   default: return { big: d.unit || 'ml', small: '', per: 1, desc: '' }; } }
-function _vsLevel(d, st) { return st <= 0 ? 'out' : (+d.threshold > 0 && st <= +d.threshold) ? 'low' : 'ok'; }
-function _vsLowList() { try { const D = _vfData().drugs || {}; return Object.entries(D).filter(([id, d]) => d && !d.archived && !d.hidden && (+d.threshold > 0) && _vsLevel(d, _vsStock(id)) !== 'ok'); } catch (e) { return []; } }
+function _vsLevel(d, st) { return st < 0 ? 'neg' : st === 0 ? 'out' : (+d.threshold > 0 && st <= +d.threshold) ? 'low' : 'ok'; }   // ★ 版0371：マイナス＝入荷の入れもれ（在庫切れとは分ける）
+function _vsLowList() { try { const D = _vfData().drugs || {}; return Object.entries(D).filter(([id, d]) => d && !d.archived && !d.hidden && (+d.threshold > 0) && ['low', 'out'].includes(_vsLevel(d, _vsStock(id))));   /* 要発注のめやすを入れた薬だけお知らせ（マイナスは入荷の入れもれなので出さない） */ } catch (e) { return []; } }
 function renderVetStock() {
   const box = document.getElementById('farm-vet'); if (!box) return;
   const fr = document.getElementById('vet-frame'); if (fr) fr.style.display = 'none';
@@ -15752,18 +15752,18 @@ function renderVetStock() {
   if (!window._vetLoaded) { box.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">薬のデータを読み込んでいます…</div>'; setTimeout(() => { if (_vfMode === 'stock' && document.getElementById('page-vet')?.classList.contains('active')) renderVetStock(); }, 800); return; }
   const E = _stEsc, D = _vfData().drugs || {};
   let L = Object.entries(D).filter(([id, d]) => d && d.name && !d.archived).map(([id, d]) => ({ id, d, st: _vsStock(id) }));
-  const lowN = L.filter(x => +x.d.threshold > 0 && _vsLevel(x.d, x.st) !== 'ok').length;
+  const lowN = L.filter(x => +x.d.threshold > 0 && ['low', 'out'].includes(_vsLevel(x.d, x.st))).length;
   if (_vsQ) { const q = _vsQ.toLowerCase(); L = L.filter(x => String(x.d.name).toLowerCase().includes(q)); }
-  if (_vsLowOnly) L = L.filter(x => _vsLevel(x.d, x.st) !== 'ok');
+  if (_vsLowOnly) L = L.filter(x => ['low', 'out'].includes(_vsLevel(x.d, x.st)));
   const grp = {}; L.forEach(x => { const c = x.d.category || 'その他'; (grp[c] = grp[c] || []).push(x); });
   const cats = VS_CAT_ORDER.filter(c => grp[c]).concat(Object.keys(grp).filter(c => !VS_CAT_ORDER.includes(c)));
-  const badge = (lv, d) => lv === 'out' ? '<span class="vs-b vs-out">在庫切れ</span>' : lv === 'low' ? '<span class="vs-b vs-low">要発注</span>' : '';
+  const badge = (lv, d) => lv === 'out' ? '<span class="vs-b vs-out">在庫切れ</span>' : lv === 'low' ? '<span class="vs-b vs-low">要発注</span>' : lv === 'neg' ? '<span class="vs-b" style="color:var(--muted);">入荷の入れもれ？</span>' : '';
   const row = x => { const d = x.d, lv = _vsLevel(d, x.st), u = _vsUnits(d);
     const wd = [d.wdMeat > 0 ? `食肉${d.wdMeat}日` : '', d.wdMilkH > 0 ? `搾乳${d.wdMilkH}時間` : ''].filter(Boolean).join(' ');
     const cold = d.storage && /冷所|冷蔵|冷凍|凍結|要冷/.test(d.storage) ? `❄${/冷凍/.test(d.storage) ? '冷凍' : /冷蔵/.test(d.storage) ? '冷蔵' : '冷所'}` : '';
     const sub = [u.desc, wd, cold, +d.threshold > 0 ? `${_vsFmt(d, +d.threshold)}以下で要発注` : ''].filter(Boolean).join('｜');
     return `<div class="vs-row" onclick="vsOpenDrug('${E(x.id)}')"><div style="min-width:0;flex:1;"><div class="vs-nm">${E(d.name)}</div>${sub ? `<div class="vs-sub">${E(sub)}</div>` : ''}</div>
-      <div class="vs-right"><div class="vs-st ${lv}">${E(_vsFmt(d, x.st))}</div>${badge(lv, d)}</div></div>`; };
+      <div class="vs-right"><div class="vs-st ${lv}">${lv === 'neg' ? '−' + E(_vsFmt(d, -x.st)) : E(_vsFmt(d, x.st))}</div>${badge(lv, d)}</div></div>`; };
   box.innerHTML = `<style>
     .vs-top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;}
     .vs-top input{flex:1;min-width:150px;margin:0;font-size:14px;}
@@ -15775,13 +15775,14 @@ function renderVetStock() {
     .vs-sub{font-size:11.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;}
     .vs-right{text-align:right;flex:0 0 auto;max-width:46%;}
     .vs-st{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;overflow-wrap:anywhere;}
-    .vs-st.ok{color:var(--text);} .vs-st.low{color:var(--warn);} .vs-st.out{color:var(--danger);}
+    .vs-st.ok{color:var(--text);} .vs-st.low{color:var(--warn);} .vs-st.out{color:var(--danger);} .vs-st.neg{color:var(--muted);}
     .vs-b{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin-top:3px;border:1px solid currentColor;}
     .vs-low{color:var(--warn);} .vs-out{color:var(--danger);}
   </style>
   <div class="vs-top"><input type="search" placeholder="🔍 薬の名前で探す" value="${E(_vsQ)}" oninput="_vsQ=this.value;clearTimeout(window._vsT);window._vsT=setTimeout(()=>{renderVetStock();const i=document.querySelector('.vs-top input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)">
     <button type="button" class="vs-chip ${_vsLowOnly ? 'on' : ''}" onclick="_vsLowOnly=!_vsLowOnly;renderVetStock()">⚠ 要発注・在庫切れ ${lowN ? lowN + '品' : ''}</button>
-    <button type="button" class="vs-chip" onclick="vsEditDrug('')">＋ 薬を登録</button></div>
+    <button type="button" class="vs-chip" onclick="vsEditDrug('')">＋ 薬を登録</button>
+    <button type="button" class="vs-chip" style="border-color:var(--accent);color:var(--accent);font-weight:700;" onclick="vsSlipOpen()">📷 納品書から入荷</button></div>
   ${cats.length ? cats.map(c => `<div class="vs-cat">${E(c)}（${grp[c].length}）</div>${grp[c].map(row).join('')}`).join('') : `<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px;">${_vsLowOnly ? '要発注・在庫切れの薬はありません' : '該当する薬がありません'}</div>`}
   <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;">薬を押すと、入荷・数え直し・置き薬・廃棄・最近の出入り・薬の情報の直しができます。</div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;"><button type="button" class="st-act" style="padding:10px 4px;" onclick="vtOpenLedger()">📒 出納帳</button><button type="button" class="st-act" style="padding:10px 4px;" onclick="vtOpenNenpo()">📊 診療年報</button><button type="button" class="st-act" style="padding:10px 4px;" onclick="_vtPrintInvSheet()">🖨 棚卸し表</button></div>`;
@@ -15872,6 +15873,117 @@ async function vsSave(id) {
   appAlert(`${d.name}：${({ count: '在庫を直しました', oki: '置き薬を記録しました', dis: '廃棄を記録しました' })[c.mode] || '入荷を記録しました'}（今の在庫 ${_vsFmt(d, _vsStock(id))}）`);
 }
 
+// ===== 📷 納品書の写真から入荷（版0371） =====
+// 写真の文字を、ブラウザの中で読み取る（Tesseract.js・日本語。はじめて使うときだけ読み取り用のデータ約16MBを読み込み、そのあとは端末に残る）。
+// 読めた文字から「登録してある薬の名前」と「数量」をさがして一覧にし、確かめてから入荷として入れる。読みまちがいは確認の画面で直せる。
+const SLIP_TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', SLIP_LANG = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@1.0.0/4.0.0';
+let _slip = null;
+function _slipNorm(t) { return String(t || '').normalize('NFKC').replace(/[ァ-ヶ]/g, c => c).replace(/(?<=[^\x00-\x7F])\s+(?=[^\x00-\x7F])/g, '').replace(/(?<=[^\x00-\x7F])\s+(?=[0-9A-Za-z])|(?<=[0-9])\s+(?=[^\x00-\x7F])/g, '').replace(/mtL|m[lI1|]L?\b|mI\b/g, 'mL'); }
+function _slipKey(n) { return _slipNorm(n).toLowerCase().replace(/[\s・()（）「」\-_]/g, ''); }
+function _slipKeys(name) {   // 薬の名前から、納品書に書かれていそうな呼び方をいくつか作る（「マイシリンゾル明治」→「マイシリンゾル」など）
+  const k = _slipKey(name), out = new Set([k]);
+  const s1 = k.replace(/(注射液|注射用|注射剤|注|液|散|錠|明治|共立|ゾエティス|フジタ|\d+(\.\d+)?%|\d+(ml|g|mg)?)+$/g, ''); if (s1.length >= 3) out.add(s1);
+  const s2 = k.replace(/\d+(\.\d+)?%|\d+(ml|g|mg)/g, ''); if (s2.length >= 3) out.add(s2);
+  return [...out].filter(x => x.length >= 3).sort((a, b) => b.length - a.length);
+}
+function _slipDice(a, b) { const bg = s => { const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return m; }; const A = bg(a), B = bg(b); let n = 0; A.forEach((v, g) => { n += Math.min(v, B.get(g) || 0); }); const t = Math.max(a.length - 1, 0) + Math.max(b.length - 1, 0); return t ? 2 * n / t : 0; }
+function _slipParse(text) {
+  const D = Object.entries(_vfData().drugs || {}).filter(([, d]) => d && d.name);
+  const keys = D.map(([id, d]) => ({ id, d, ks: _slipKeys(d.name) }));
+  const lines = String(text || '').split(/\n+/).map(_slipNorm).map(x => x.trim()).filter(Boolean);
+  let date = '', supplier = '';
+  for (const L of lines) {
+    let m;
+    if (!date && (m = L.match(/(?:令和|R|代釉|令釉)?\s*(\d{1,2})年\s*(\d{1,2})月\s*(\d{1,2})日/)) && +m[1] < 40) date = `${2018 + +m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    if (!date && (m = L.match(/(20\d{2})[年/.\-](\d{1,2})[月/.\-](\d{1,2})/))) date = `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    if (!supplier && /株式会社|有限会社|\(株\)|㈱|\(有\)|商会|商店|薬品|ファーマ/.test(L) && !/診療所|農場|牧場|様/.test(L)) supplier = L.replace(/[0-9\-\s]{6,}.*$/, '').slice(0, 30);
+  }
+  const found = [];
+  lines.forEach(L => {
+    const lk = L.toLowerCase().replace(/[\s・()（）「」\-_]/g, '');
+    let best = null;
+    keys.forEach(k => { for (const key of k.ks) { if (lk.includes(key)) { if (!best || key.length > best.len) best = { id: k.id, d: k.d, len: key.length, key, score: 1 }; return; } } });
+    if (!best) {   // 1文字くらい読みまちがえていても当てる（似ている度合いで）
+      keys.forEach(k => k.ks.forEach(key => { if (key.length < 4) return; for (let i = 0; i + key.length <= lk.length + 1; i++) { const sc = _slipDice(key, lk.slice(i, i + key.length)); if (sc >= (key.length >= 6 ? 0.68 : 0.75) && (!best || sc > best.score)) best = { id: k.id, d: k.d, len: key.length, key, score: sc }; } }));
+    }
+    if (!best) return;
+    // 数量：名前と容量（100mL など）を除いたあとで、値段らしくない最初の数（単位つきを優先）
+    let rest = L.replace(new RegExp('^.*?' + best.key.split('').map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i'), '');
+    if (rest === L) rest = L;
+    rest = rest.replace(/\d+(\.\d+)?\s*(mL|ml|L|g|kg|mg|%|cc|錠入|包入|A入|本入|入)/gi, ' ');
+    let qty = 0, box = false, u = '';
+    const mU = rest.match(/(\d{1,3})\s*(箱|本|V|v|瓶|個|袋|A|管|ケース|cs|CS|セット|組)/);
+    if (mU) { qty = +mU[1]; u = mU[2]; box = /箱|ケース|cs/i.test(u); }
+    else { const nums = (rest.match(/[\d,.]+/g) || []).filter(x => !/[,.]\d{3}/.test(x) && +x.replace(/,/g, '') > 0 && +x.replace(/,/g, '') < 1000); if (nums.length) qty = +nums[0]; }
+    found.push({ raw: L, drugId: best.id, qty: qty || 1, box: box && +best.d.perBox > 0, boxNoPer: box && !(+best.d.perBox > 0), unitTxt: u, sure: best.score === 1 && !!qty && !(box && !(+best.d.perBox > 0)) });
+  });
+  return { date, supplier, items: found, lines };
+}
+function vsSlipOpen() {
+  _slip = { step: 'pick', date: today(), supplier: '', items: [], text: '', prog: '' };
+  document.getElementById('vss-modal')?.remove();
+  const el = document.createElement('div'); el.id = 'vss-modal'; el.className = 'modal-overlay open'; el.style.zIndex = 2300; document.body.appendChild(el);
+  _slipRender();
+}
+function _slipRender() {
+  const el = document.getElementById('vss-modal'); if (!el || !_slip) return; const E = _stEsc, S = _slip;
+  const drugs = Object.entries(_vfData().drugs || {}).filter(([, d]) => d && d.name).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ja'));
+  let body = '';
+  if (S.step === 'pick' || S.step === 'reading') {
+    body = `<div style="font-size:13px;line-height:1.7;margin-bottom:10px;">納品書を撮るか、写真を選んでください。何枚でも選べます。書いてある薬と数を読み取って、一覧にします（入れる前に確かめられます）。</div>
+      <label class="btn btn-primary" style="display:block;text-align:center;cursor:pointer;">📷 撮る・写真を選ぶ<input type="file" accept="image/*" multiple style="display:none;" onchange="vsSlipRead(this.files)"></label>
+      ${S.step === 'reading' ? `<div style="margin-top:12px;font-size:13px;color:var(--accent);">⏳ ${E(S.prog || '読み取っています…')}</div><div style="font-size:11px;color:var(--muted);margin-top:4px;">はじめて使うときは、読み取り用のデータ（約16MB）を読み込むので少し時間がかかります。Wi-Fiのときがおすすめです。</div>` : ''}
+      ${S.err ? `<div style="margin-top:10px;font-size:12px;color:var(--danger);">${E(S.err)}</div>` : ''}`;
+  } else {
+    const rows = S.items.map((it, i) => { const d = (_vfData().drugs || {})[it.drugId] || {}, u = d.name ? _vsUnits(d) : { big: '', desc: '' };
+      return `<div style="border-bottom:1px solid var(--border);padding:8px 0;${it.off ? 'opacity:.45;' : ''}">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><input type="checkbox" ${it.off ? '' : 'checked'} onchange="_slip.items[${i}].off=!this.checked;_slipRender()" style="width:20px;height:20px;margin:0;flex:0 0 auto;">
+          <select onchange="_slip.items[${i}].drugId=this.value;_slipRender()" style="flex:1 1 180px;min-width:0;font-size:15px;margin:0;"><option value="">薬を選ぶ</option>${drugs.map(([id, x]) => `<option value="${E(id)}" ${id === it.drugId ? 'selected' : ''}>${E(x.name)}</option>`).join('')}</select>
+          <input type="number" inputmode="decimal" min="0" value="${E(String(it.qty))}" onchange="_slip.items[${i}].qty=+this.value||0;_slipRender()" style="width:64px;font-size:15px;margin:0;">
+          <select onchange="_slip.items[${i}].box=this.value==='box';_slipRender()" style="width:auto;font-size:14px;margin:0;"><option value="">${E(u.big || '本')}</option>${+d.perBox > 0 ? `<option value="box" ${it.box ? 'selected' : ''}>箱（${d.perBox}${E(u.small || '')}）</option>` : ''}</select>
+          <button type="button" class="st-act" onclick="_slip.items.splice(${i},1);_slipRender()">✕</button></div>
+        ${it.raw ? `<div style="font-size:11px;color:${it.sure ? 'var(--muted)' : 'var(--warn)'};margin:3px 0 0 26px;overflow-wrap:anywhere;">${it.sure ? '' : '⚠ 確かめてください：'}読めた文字「${E(it.raw)}」</div>` : ''}
+        ${it.boxNoPer ? `<div style="font-size:11px;color:var(--warn);margin:3px 0 0 26px;">⚠「箱」と書いてありますが、この薬は1箱の入り数が登録されていません。本数に直して入れるか、薬の情報に入り数を入れてください</div>` : ''}
+        ${it.dup ? `<div style="font-size:11px;color:var(--danger);margin:3px 0 0 26px;">この日・この数の入荷がもう入っています（同じ納品書？）</div>` : ''}</div>`; }).join('');
+    body = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><label style="flex:1 1 140px;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;">納品日<input type="date" value="${E(S.date)}" onchange="_slip.date=this.value;_slipDupCheck();_slipRender()" style="width:100%;font-size:15px;margin:3px 0 0;"></label>
+        <label style="flex:2 1 180px;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;">仕入れ先<input value="${E(S.supplier)}" onchange="_slip.supplier=this.value" style="width:100%;font-size:15px;margin:3px 0 0;"></label></div>
+      <div style="font-size:12px;color:var(--muted);margin:6px 0;">${S.items.length ? `${S.items.length}行見つかりました。薬と数を確かめて、ちがうところは直してください。` : '登録してある薬の名前が見つかりませんでした。下の「＋ 行を足す」で入れてください。'}</div>
+      ${rows}
+      <button type="button" class="st-act" style="margin-top:8px;" onclick="_slip.items.push({drugId:'',qty:1,box:false});_slipRender()">＋ 行を足す（読み取れなかった薬）</button>
+      <details style="margin-top:10px;"><summary style="font-size:12px;color:var(--muted);cursor:pointer;">読み取った文字をぜんぶ見る</summary><pre style="white-space:pre-wrap;font-size:11px;color:var(--muted);margin-top:6px;">${E(S.text)}</pre></details>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;" onclick="vsSlipSave()">入荷として入れる（${S.items.filter(x => !x.off && x.drugId && x.qty > 0).length}品）</button>`;
+  }
+  const inner = `<div class="modal-header" style="display:flex;flex-wrap:nowrap;gap:8px;"><div class="modal-title" style="flex:1;">📷 納品書から入荷</div><button class="modal-close" onclick="document.getElementById('vss-modal').remove();_slip=null;">✕</button></div>${body}`;
+  const m = el.querySelector('.modal'); if (m) { const sc = m.scrollTop; m.innerHTML = inner; m.scrollTop = sc; } else el.innerHTML = `<div class="modal" style="max-width:560px;">${inner}</div>`;   // 直すたびに画面がちらつかないように、中身だけ入れかえる
+}
+function _slipLoad() { return new Promise((res, rej) => { if (window.Tesseract) return res(); const sc = document.createElement('script'); sc.src = SLIP_TESS; sc.onload = () => res(); sc.onerror = () => rej(new Error('読み取りの部品を読み込めませんでした（インターネットにつながっているか確かめてください）')); document.head.appendChild(sc); }); }
+function _slipShrink(file) { return new Promise(res => { const img = new Image(); img.onload = () => { const mx = 2200, sc = Math.min(1, mx / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.25)'; g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c); }; img.onerror = () => res(file); img.src = URL.createObjectURL(file); }); }
+async function vsSlipRead(files) {
+  if (!files || !files.length || !_slip) return; _slip.step = 'reading'; _slip.err = ''; _slip.prog = '読み取りの準備をしています…'; _slipRender();
+  try {
+    await _slipLoad();
+    if (!window._slipWorker) window._slipWorker = await Tesseract.createWorker('jpn', 1, { langPath: SLIP_LANG, gzip: true, logger: m => { if (_slip && m.status) { _slip.prog = m.status === 'recognizing text' ? `読み取り中 ${Math.round((m.progress || 0) * 100)}%` : /load|initializ/.test(m.status) ? `読み取り用のデータを準備しています ${Math.round((m.progress || 0) * 100)}%` : _slip.prog; const p = document.querySelector('#vss-modal [style*="color:var(--accent)"]'); if (p) p.textContent = '⏳ ' + _slip.prog; } } });
+    let text = '';
+    for (let i = 0; i < files.length; i++) { _slip.prog = `${i + 1}/${files.length}枚目を読み取っています…`; const img = await _slipShrink(files[i]); const r = await window._slipWorker.recognize(img); text += (text ? '\n' : '') + (r.data.text || ''); }
+    const P = _slipParse(text);
+    _slip.text = text; _slip.items = P.items; if (P.date) _slip.date = P.date; if (P.supplier) _slip.supplier = P.supplier; _slip.step = 'confirm'; _slipDupCheck();
+  } catch (e) { console.error('slip', e); _slip.step = 'pick'; _slip.err = (e && e.message) || '読み取れませんでした'; }
+  _slipRender();
+}
+function _slipDupCheck() { const M = Object.values(_vfData().movements || {}); (_slip.items || []).forEach(it => { const d = (_vfData().drugs || {})[it.drugId]; if (!d) { it.dup = false; return; } const q = _slipQty(it, d); it.dup = M.some(m => m && m.type === 'in' && m.drugId === it.drugId && m.date === _slip.date && Math.abs((+m.qty || 0) - q) < 0.01); }); }
+function _slipQty(it, d) { const u = _vsUnits(d); const big = it.box && +d.perBox > 0 ? it.qty * (+d.perBox) : it.qty; return Math.round(big * (_vsForm(d) === 'vial' || _vsForm(d) === 'drip' ? u.per : 1) * 100) / 100; }
+async function vsSlipSave() {
+  if (!_slip || window._slipBusy) return; const L = _slip.items.filter(x => !x.off && x.drugId && x.qty > 0); if (!L.length) { appAlert('入れる薬がありません'); return; }
+  _slipDupCheck(); const dups = L.filter(x => x.dup);
+  if (dups.length && !(await appConfirm(`${dups.length}品は、同じ日・同じ数の入荷がもう入っています（同じ納品書を2回入れていませんか？）。それでも入れますか？`, { ok: '入れる' }))) return;
+  window._slipBusy = true; setTimeout(() => { window._slipBusy = false; }, 1500);
+  const up = {}, now = Date.now(), D = _vfData().drugs || {};
+  L.forEach((it, i) => { const d = D[it.drugId], u = _vsUnits(d); up['movements/mov_' + now + '_s' + i] = { drugId: it.drugId, type: 'in', qty: _slipQty(it, d), date: _slip.date || today(), memo: `納品書${_slip.supplier ? ' ' + _slip.supplier : ''}／${it.qty}${it.box ? '箱' : u.big}`, slip: true }; });
+  if (!_vfWrite(up)) return;
+  const n = L.length; document.getElementById('vss-modal')?.remove(); _slip = null;
+  const mh = document.getElementById('vet-mode'); if (mh) mh.innerHTML = _vfModeHTML(); renderVetStock();
+  appAlert(`納品書の${n}品を入荷として入れました`);
+}
 // ===== 📝 薬品マスタ（版0359：薬の登録・編集。薬品管理ツールと同じ drugs/〈id〉 の形で書く） =====
 const VS_FORMS = [['vial', 'バイアル（V／ml）'], ['ampoule', 'アンプル（箱／A）'], ['drip', '点滴（本／ml）'], ['bottle', '本のみ（半端なし・経口液など）'], ['sachet', '散剤・袋（袋）'], ['powder', '粉包（箱／包）'], ['', 'その他（単位を自由に入れる）']];
 const VS_ROUTES = [['', '未設定'], ['皮下', '皮下注射'], ['筋肉', '筋肉内注射'], ['静脈', '静脈内注射'], ['点滴', '点滴静注'], ['皮下/筋肉', '皮下/筋肉'], ['経口', '経口'], ['局所', '局所（浸潤・伝達麻酔）'], ['硬膜外', '硬膜外麻酔'], ['塗布', '塗布（皮膚外用）'], ['子宮内', '子宮内注入'], ['腟内留置', '腟内留置'], ['培地添加', '培地添加']];
@@ -42420,7 +42532,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120370';
+const APP_BUILD = '2026120371';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
