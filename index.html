@@ -11933,6 +11933,13 @@ async function herdDeleteList(id) {
   herdSelectList('all');
 }
 
+// ★ 版0380：はじめから選べるタグ（候補として出すだけ。牛には勝手に付けない）。使わないものは「タグの管理」で消すと、その農場では出なくなる
+const TAG_PRESETS = { cow: ['淘汰候補', '要観察', '気が荒い', '足（蹄）が弱い', '難産だった', '乳が少ない', '共進会候補'], calf: ['保留候補', '人工哺乳', '虚弱', '共進会候補', '要観察'] };
+function _tagHidden() { try { return new Set((farmTargets && farmTargets._tagHide) || []); } catch (e) { return new Set(); } }
+function _tagCustom() { try { return (farmTargets && farmTargets._tagCustom) || []; } catch (e) { return []; } }
+function tagPresets(kind) { const H = _tagHidden(); return [...new Set([...(kind ? TAG_PRESETS[kind] || [] : [...TAG_PRESETS.cow, ...TAG_PRESETS.calf]), ..._tagCustom()])].filter(t => !H.has(t)); }
+function _tagIsPreset(t) { return [...TAG_PRESETS.cow, ...TAG_PRESETS.calf, ..._tagCustom()].includes(t); }
+function _tagHide(t) { farmTargets._tagHide = [...new Set([...(farmTargets._tagHide || []), t])]; farmTargets._tagCustom = _tagCustom().filter(x => x !== t); }
 // ---- タグ編集（牛・子牛の tags 欄だけを更新） ----
 function allHerdTags() {
   const s = new Set();
@@ -11947,7 +11954,7 @@ function openTagEditor(kind, key) {
   const cur = new Set(obj.tags || []);
   const draw = () => {
     const auto = kind === 'cow' ? (() => { try { return _cowAutoTags(obj); } catch (e) { return []; } })() : [];
-    const known = sortTagsByColor([...new Set([...allHerdTags(), ...cur, ...(kind === 'cow' ? COW_AUTO_TAGS : [])])]).filter(t => !auto.includes(t) || cur.has(t));   // ★ 12/07：ネグレクト・後産停滞なども選べる
+    const known = sortTagsByColor([...new Set([...allHerdTags(), ...cur, ...tagPresets(kind), ...(kind === 'cow' ? COW_AUTO_TAGS : [])])]).filter(t => !auto.includes(t) || cur.has(t));   // ★ 12/07：ネグレクト・後産停滞なども選べる
     document.getElementById('confirm-title').innerHTML = `🏷 タグ — ${_stEsc(label)}`;
     document.getElementById('confirm-body').innerHTML = `
       <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">タップで付け外し。新しいタグは下の欄に入力して追加</div>
@@ -11988,17 +11995,18 @@ function openTagManager() {
   let w = document.getElementById('tag-mgr');
   if (!w) { w = document.createElement('div'); w.id = 'tag-mgr'; w.className = 'modal-overlay open'; w.style.zIndex = '9200'; w.onclick = e => { if (e.target === w) closeTagManager(); }; document.body.appendChild(w); }
   const cnt = {}; _tagHolders().forEach(c => (c.tags || []).forEach(t => cnt[t] = (cnt[t] || 0) + 1));
+  tagPresets().forEach(t => { if (!cnt[t]) cnt[t] = 0; });   // ★ 版0380：はじめからある候補も、まだ付けていなくても出す（消せるように）
   const names = sortTagsByColor(Object.keys(cnt), cnt);
   const E = _stEsc, J = x => String(x).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   w.innerHTML = `<div class="modal" style="max-width:520px;padding:0;overflow:hidden;">
     <div class="modal-title" style="padding:14px 16px;margin:0;border-bottom:1px solid var(--border);"><span>🏷 タグの管理</span><button class="modal-close" onclick="closeTagManager()">✕</button></div>
     <div style="max-height:70vh;max-height:70dvh;overflow:auto;">${names.length ? names.map((t, i) => { const cur = tagColorOf(t);
       return `<div style="padding:12px 14px;background:${i % 2 ? 'var(--bg3)' : 'var(--bg2)'};">
-        <div><span class="nui-tagc" style="${nuiTagStyle(t)}display:inline-block;font-size:13px;font-weight:700;border:1px solid;border-radius:999px;padding:2px 10px;">${E(t)}</span><span style="font-size:12px;color:var(--muted);margin-left:6px;">${cnt[t]}頭</span>${cur ? '' : '<span style="font-size:11px;color:var(--muted);margin-left:6px;">（色は自動）</span>'}</div>
+        <div><span class="nui-tagc" style="${nuiTagStyle(t)}display:inline-block;font-size:13px;font-weight:700;border:1px solid;border-radius:999px;padding:2px 10px;">${E(t)}</span><span style="font-size:12px;color:var(--muted);margin-left:6px;">${cnt[t]}頭${!cnt[t] && _tagIsPreset(t) ? '（はじめからある候補）' : ''}</span>${cur ? '' : '<span style="font-size:11px;color:var(--muted);margin-left:6px;">（色は自動）</span>'}</div>
         <div style="display:flex;gap:8px;margin-top:9px;align-items:center;flex-wrap:wrap;">
           ${Object.entries(TAG_COLORS).map(([k, [l, fg]]) => `<button onclick="setTagColor('${E(J(t))}','${k}')" aria-label="${l}" style="width:36px;height:36px;border-radius:50%;border:2px solid var(--border);background:${fg};color:#000;font-size:12px;font-weight:900;cursor:pointer;${cur === k ? 'outline:3px solid #4ade80;outline-offset:2px;' : ''}">${l}</button>`).join('')}
           <span style="margin-left:auto;display:flex;gap:6px;"><button class="btn btn-secondary" style="margin:0;font-size:12px;padding:6px 10px;" onclick="renameTagAll('${E(J(t))}')">✏ 名前</button><button class="btn btn-secondary" style="margin:0;font-size:12px;padding:6px 10px;color:var(--danger);border-color:#7f1d1d;" onclick="deleteTagAll('${E(J(t))}')">🗑 消す</button></span>
-        </div></div>`; }).join('') : '<div style="padding:20px;color:var(--muted);font-size:13px;">まだタグがありません。牛の「…」→「タグを付ける・直す」で作れます。</div>'}</div>
+        </div></div>`; }).join('') : '<div style="padding:20px;color:var(--muted);font-size:13px;">タグはありません。牛の「…」→「タグを付ける・直す」で作れます。</div>'}</div>
     <div style="padding:10px 14px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);">色はすぐ全部の牛の札に反映されます（ほかの端末にも）。「消す」「名前」は全部の牛に効きます。まちがえたら「元に戻す」で戻せます。</div>
   </div>`;
 }
@@ -12014,14 +12022,16 @@ async function renameTagAll(t) {
   const H = _tagHolders().filter(c => (c.tags || []).includes(t));
   armUndo(`タグ「${t}」を「${n}」に変えました（${H.length}頭）`);
   H.forEach(c => { c.tags = [...new Set(c.tags.map(x => x === t ? n : x))]; c._mt = Date.now(); });
+  if (_tagIsPreset(t)) { _tagHide(t); farmTargets._tagCustom = [...new Set([..._tagCustom(), n])]; }   // ★ 版0380：はじめからある候補の名前を変えたら、新しい名前を候補にする
   const C = farmTargets._tagColors || {}; if (C[t] && !C[n]) C[n] = C[t]; delete C[t];
   save(); openTagManager();
 }
 async function deleteTagAll(t) {
-  const H = _tagHolders().filter(c => (c.tags || []).includes(t));
-  if (!await appConfirm(`タグ「${t}」を、付いている ${H.length}頭 から外しますか？\n（まちがえたら「元に戻す」で戻せます）`)) return;
-  armUndo(`タグ「${t}」を${H.length}頭から外しました`);
+  const H = _tagHolders().filter(c => (c.tags || []).includes(t)), pre = _tagIsPreset(t);
+  if (!await appConfirm(H.length ? `タグ「${t}」を、付いている ${H.length}頭 から外しますか？${pre ? '\n（はじめからある候補からも消します）' : ''}\n（まちがえたら「元に戻す」で戻せます）` : `「${t}」を候補から消しますか？\n（この農場では選ぶところに出なくなります）`)) return;
+  armUndo(H.length ? `タグ「${t}」を${H.length}頭から外しました` : `タグの候補「${t}」を消しました`);
   H.forEach(c => { c.tags = c.tags.filter(x => x !== t); if (!c.tags.length) delete c.tags; c._mt = Date.now(); });
+  if (pre) _tagHide(t);
   if (farmTargets._tagColors) delete farmTargets._tagColors[t];
   save(); openTagManager();
 }
@@ -12107,7 +12117,7 @@ function herdBulkMove() {
 async function herdBulkTag() {
   const T = _herdSelTargets();
   if (!T.length) return;
-  const known = (typeof allHerdTags === 'function' ? allHerdTags() : []);
+  const known = [...new Set([...(typeof allHerdTags === 'function' ? allHerdTags() : []), ...tagPresets()])];
   const tag = await appPrompt(`${T.length}頭に付けるタグ${known.length ? `\n（今あるタグ：${known.join('、')}）` : ''}`, '');
   if (tag == null || !String(tag).trim()) return;
   const t = String(tag).trim();
@@ -12390,12 +12400,69 @@ function stampDoneTasks() {
       const ids = t.vetTreatIds; delete t.vetTreatIds;
       setTimeout(() => { if (confirm(`「${t.action}」を未完了に戻しました。\n薬品管理に入れた処置記録（${ids.length}件）も消しますか？`)) vetDeleteTreats(ids); }, 50);
     }
+    if (prev.has(t.id) && !t.done && (t.vfTxIds || []).length) {   // ★ 版0378：子牛の予定から入れた治療の記録
+      const ids = t.vfTxIds; delete t.vfTxIds;
+      setTimeout(async () => { if (await appConfirm(`「${t.action}」を未完了に戻しました。\n治療の記録に入れた分（${ids.length}件）も消しますか？`)) { const up = {}; ids.forEach(i => { up['treatments/' + i] = null; }); Object.entries(_vfData().movements || {}).forEach(([mid, m]) => { if (m && ids.includes(m.treatId)) up['movements/' + mid] = null; }); _vfWrite(up); } }, 50);
+    }
     if (!t.done || prev.has(t.id) || t.vetTreatIds || t.vetSkip || t.autoClosed || t.pregResult) return;
     if (_vetQueue.some(q => q.task.id === t.id)) return;
     const items = vetItemsForTask(t);
     if (items.length) _vetQueue.push({ task: t, items });
+    else if (!t.vfTxIds && !t.vfSkip && _vfTaskDrugName(t) && !_vfTqQueue.some(q => q.id === t.id)) _vfTqQueue.push(t);
   });
+  if (_vfTqQueue.length) { clearTimeout(window._vfTqT); window._vfTqT = setTimeout(vfTaskDrugSheet, 400); }
   if (_vetQueue.length) { clearTimeout(window._vetQT); window._vetQT = setTimeout(showVetAutoSheet, 350); }
+}
+// ★ 版0378：子牛の予定（ワクチン・ビタミン剤・イーエスイー・ボプリバ）を済にしたら、治療の記録（予防的投与）にも入れる
+//  ・はじめは薬と量を聞く。「次から聞かないで記録する」にすると、同じ予定はそのまま記録（_vfData().meta.taskDrug に覚える）
+//  ・繁殖の予定と同じ「処置と薬のルール」に当てはまる予定は、今までどおりそちらで記録する（二重にしない）
+let _vfTqQueue = [];
+function _vfTaskDrugName(t) { if (!t || !t.action) return ''; const n = (typeof _calfTreatName === 'function' ? _calfTreatName(t) : ''); return n || (/^bop/.test(t.calfAuto || '') ? 'ボプリバ' : ''); }
+function _vfTqKey(n) { return String(n).replace(/[.#$\[\]\/\s]/g, '_').slice(0, 40) || 'x'; }
+function _vfTqGuess(n) { const D = _vfData().drugs || {}, k = String(n).normalize('NFKC').toLowerCase().replace(/[\s（(].*$/, ''); if (!k) return ''; const L = Object.entries(D).filter(([, d]) => d && d.name && !d.hidden); const hit = L.find(([, d]) => { const m = d.name.normalize('NFKC').toLowerCase(); return m.includes(k) || k.includes(m.replace(/[\s（(].*$/, '')); }); return hit ? hit[0] : ''; }
+function _vfTqTargets(t) { return _vetTargetsFor(t).filter(x => !x.newborn).map(x => x.cowId); }
+function vfTaskDrugSheet() {
+  if (!_vfTqQueue.length) return; if (typeof _vfOn === 'function' && !_vfOn()) { _vfTqQueue = []; return; }
+  if (!window._vetLoaded) { setTimeout(vfTaskDrugSheet, 1500); return; }
+  const n = _vfTaskDrugName(_vfTqQueue[0]), key = _vfTqKey(n), mem = (((_vfData().meta || {}).taskDrug) || {})[key] || null;
+  const group = _vfTqQueue.filter(t => _vfTaskDrugName(t) === n); _vfTqQueue = _vfTqQueue.filter(t => !group.includes(t));
+  if (mem && mem.never) { group.forEach(t => { t.vfSkip = true; }); save(); if (_vfTqQueue.length) setTimeout(vfTaskDrugSheet, 200); return; }
+  if (mem && mem.auto && mem.drugId && (_vfData().drugs || {})[mem.drugId]) { _vfTqWrite(group, mem.drugId, +mem.qty || 0); if (_vfTqQueue.length) setTimeout(vfTaskDrugSheet, 300); return; }
+  window._vfTqGroup = group; const E = _stEsc, D = _vfData().drugs || {}, def = (mem && D[mem.drugId] ? mem.drugId : '') || _vfTqGuess(n);
+  const tg = [...new Set(group.flatMap(_vfTqTargets))];
+  document.getElementById('vftq-modal')?.remove();
+  const el = document.createElement('div'); el.id = 'vftq-modal'; el.className = 'modal-overlay open'; el.style.zIndex = 2300;
+  el.innerHTML = `<div class="modal" style="max-width:460px;"><div class="modal-header" style="display:flex;flex-wrap:nowrap;gap:8px;"><div class="modal-title" style="flex:1;">💉 ${E(n)}を治療の記録にも入れますか？</div></div>
+    <div style="font-size:12px;color:var(--muted);margin:4px 0 8px;line-height:1.5;">${tg.length ? E(tg.join('・')) : '（子牛がまだ登録されていません）'}・${fmtDate(_vetDateFor(group[0]))}<br>入れると、牛の記録・休薬・使った薬の集計に残ります。</div>
+    <div style="font-size:12px;color:var(--muted);margin:8px 0 3px;">使った薬</div>
+    <select id="vftq-drug" onchange="const u=document.getElementById('vftq-u');const o=this.selectedOptions[0];if(u&&o)u.textContent=o.dataset.u||''" style="width:100%;font-size:16px;margin:0;"><option value="">選ぶ</option>${Object.entries(D).filter(([, d]) => d && d.name && !d.hidden).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ja')).map(([id, d]) => `<option value="${E(id)}" data-u="${E(d.unit || '')}" ${id === def ? 'selected' : ''}>${E(_vfDisp(d.name))}</option>`).join('')}</select>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:8px;"><span style="font-size:12px;color:var(--muted);">1頭あたり</span><input id="vftq-qty" type="number" inputmode="decimal" step="any" value="${E(mem && mem.qty ? String(mem.qty) : '')}" placeholder="量" style="width:100px;font-size:16px;margin:0;"><span id="vftq-u" style="font-size:13px;color:var(--muted);">${E((D[def] || {}).unit || '')}</span></div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:12px 0;text-transform:none;letter-spacing:0;"><input type="checkbox" id="vftq-auto" style="width:auto;margin:0;">次から「${E(n)}」は聞かないで、この薬と量で記録する</label>
+    <div style="display:flex;gap:8px;"><button class="btn btn-secondary" style="flex:1;" onclick="vfTqNo()">入れない</button><button class="btn btn-primary" style="flex:2;" onclick="vfTqOk()">💊 記録する</button></div></div>`;
+  document.body.appendChild(el);
+}
+function vfTqNo() { const g = window._vfTqGroup || [], auto = document.getElementById('vftq-auto')?.checked; g.forEach(t => { t.vfSkip = true; }); if (auto && g[0]) _vfWrite({ ['meta/taskDrug/' + _vfTqKey(_vfTaskDrugName(g[0]))]: { never: true } }); document.getElementById('vftq-modal')?.remove(); save(); if (_vfTqQueue.length) setTimeout(vfTaskDrugSheet, 250); }
+function vfTqOk() {
+  const g = window._vfTqGroup || [], id = document.getElementById('vftq-drug')?.value || '', q = parseFloat(document.getElementById('vftq-qty')?.value) || 0, auto = !!document.getElementById('vftq-auto')?.checked;
+  if (!id) { appAlert('使った薬を選んでください'); return; }
+  if (g[0]) _vfWrite({ ['meta/taskDrug/' + _vfTqKey(_vfTaskDrugName(g[0]))]: { drugId: id, qty: q, auto } });
+  document.getElementById('vftq-modal')?.remove(); _vfTqWrite(g, id, q); if (_vfTqQueue.length) setTimeout(vfTaskDrugSheet, 300);
+}
+function _vfTqWrite(group, drugId, qty) {
+  const d = _vfData(), x = (d.drugs || {})[drugId]; if (!x) return; const up = {}; let n = 0;
+  group.forEach(t => {
+    const date = _vetDateFor(t), nm = _vfTaskDrugName(t), wd = +x.wdMeat || 0, ids = [];
+    _vfTqTargets(t).forEach((cid, k) => {
+      const tid = 'tq_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + k;
+      up['treatments/' + tid] = { cowId: cid, date, drugs: [{ drugId, qty }], kubun: '予防的投与', complaint: nm, preventive: true, farmEntry: true, memo: '子牛の予定から：' + t.action, wdMeatEnd: wd > 0 ? addDays(date, wd) : null, wdMilkEnd: null, fromTask: t.id, autoFromTask: true };
+      if (_vfClinic() && qty > 0) up['movements/mov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + k] = { drugId, type: 'use', qty: -_vtUseQty(x, qty), date, cowId: cid, treatId: tid, memo: nm + '（子牛の予定から）' };
+      ids.push(tid); n++;
+    });
+    if (ids.length) t.vfTxIds = ids; else t.vfSkip = true;
+  });
+  if (!n) { save(); return; }
+  if (!_vfWrite(up)) { group.forEach(t => { delete t.vfTxIds; }); return; }
+  save(); try { showToast && showToast(`💊 ${x.name} を${n}頭の記録に入れました`); } catch (e) {}
 }
 function _vetSig(q) { return q.task.action + '|' + q.items.map(i => i.drugId + ':' + i.qty).join(','); }
 function showVetAutoSheet() {
@@ -12687,13 +12754,19 @@ const VF_DZCAT_LB = { geri: '下痢', pneu: '肺炎・かぜ', etc: 'そのほ�
 function _vfIdMap() { const m = {}; cows.forEach(c => { if (c.nationalId) m[String(c.nationalId)] = c.id; }); (typeof calves !== 'undefined' ? calves : []).forEach(c => { if (c.earTagId) { if (c.nationalId) m[String(c.nationalId)] = c.earTagId; m[c.id] = c.earTagId; } }); return m; }
 function _vfCourse(t) { const rx = t && t.rx && t.rx.items && t.rx.items.length ? diffDays(t.rx.start, t.date) + Math.max(...t.rx.items.map(x => +x.days || 1)) : 1; return Math.max(1, rx, ...((t && t.drugs) || []).map(x => +x.days || 1)); }
 function _vfRxTxt(t, k) { const D = _vfData().drugs || {}; return ((t.rx || {}).items || []).filter(x => !k || (+x.days || 1) >= k).map(x => { const d = D[x.drugId] || {}; return `${_vfDisp(d.name || '（削除された薬品）')}${x.qty ? ' ' + x.qty + (d.unit || '') : ''}${+x.per > 1 ? ` 1日${x.per}回` : ''}`; }).join('・'); }
-function _vfIsTx(t) { return !!(t && t.farmEntry && t.kubun === '治療' && !t.preventive && !t.hanshoku); }
+function _vfIsTx(t) { return !!(t && t.farmEntry && t.kubun === '治療' && !t.preventive && !t.hanshoku && !t.obs); }   /* ★ 版0378：所見だけの記録（obs）は治療に数えない */
 function _vfLastAct(t) { return [t.date, t.outcomeDate, t.ansDate].filter(Boolean).sort().pop(); }
 function _vfFinal(t) { return t.outcome === 'cured' || t.outcome === 'changed' || t.outcome === 'none'; }
 // 同じ牛・同じ病気で、あとから別の治療が入ったもの（前の治療はそこで終わり）
 function _vfSupSet() { const M = _vfIdMap(), L = _vfTx().filter(x => _vfIsTx(x.t)), S = new Set(); L.forEach(x => { const c = M[String(x.t.cowId)] || String(x.t.cowId), k = _vfDzCat(x.t.complaint); if (L.some(y => y !== x && y.t.date > x.t.date && (M[String(y.t.cowId)] || String(y.t.cowId)) === c && _vfDzCat(y.t.complaint) === k)) S.add(x.id); }); return S; }
 function _vfActive(t, td, sup, id) { td = td || today(); if (sup && id && sup.has(id)) return false; if (t && t.extFarm) return false; /* ★ 版0363：外部の牛（往診）は「治療中」に出さない */ return _vfIsTx(t) && !_vfFinal(t) && t.date <= td && diffDays(td, _vfLastAct(t)) <= VF_FU_MAX; }
 function _vfCheckAt(t) { return t.checkAt || addDays(t.date, 2); }   // 治療から3日目
+// ★ 版0378：1回打つと何日も効く薬は、効く期間の終わる日（説明書の「1回で約○日／○週間」から。4日以上のときだけ）
+function _vfWatchList(t) { const D = _vfData().drugs || {}, out = []; (t.drugs || []).forEach(g => { if ((+g.days || 1) > 1) return; const x = D[g.drugId] || {}, n = x.name; const dd = _vfDurDays((VF_DRUGS[n] || {}).dur); if (!dd || dd < 4) return; const cat = _vfCat(x), mix = cat === '抗生剤' && _vfTags(n).includes('nsaid');
+  out.push({ name: _vfDisp(n), what: mix ? '抗生剤の成分' : cat === 'その他' ? '' : cat, end: addDays(t.date, Math.floor(dd) - 1) }); }); return out.sort((a, b) => b.end.localeCompare(a.end)); }
+function _vfWatchEnd(t) { const L = _vfWatchList(t); return L.length ? L[0].end : ''; }
+// 例：「ドラクシン（抗生剤）は 1/2 ごろまで効いています」。消炎剤入りの抗生剤は、長く効くのは抗生剤のほうだけなので「抗生剤の成分」と書く
+function _vfWatchTxt(t, td) { td = td || today(); return _vfWatchList(t).filter(w => w.end > td).map(w => `⏱ ${_stEsc(w.name)}${w.what ? `（${_stEsc(w.what)}）` : ''}は ${fmtDateShort(w.end)} ごろまで効いています`).join('<br>'); }
 function _vfTx() { return Object.entries((_vfData().treatments) || {}).map(([id, t]) => ({ id, t })).filter(x => x.t && x.t.date); }
 function _vfTxName(t) { const c = String(t.complaint || '').trim(); if (c && c !== t.kubun) return c; const m = String(t.memo || '').trim(); if (m) return m.slice(0, 14); const d = _vfDrugTxt(t).replace(/ [\d.]+\S*/g, ''); return d || '病名なし'; }
 function _vfDrugTxt(t) { const D = _vfData().drugs || {}; return (t.drugs || []).map(x => { const d = D[x.drugId] || {}; return `${_vfDisp(d.name || '（削除された薬品）')}${x.qty ? ' ' + x.qty + (d.unit || '') : ''}`; }).join('・'); }
@@ -12725,7 +12798,8 @@ function _vfDueHTML(td) {
       const ans = x.t.lastAns ? `（${fmtDateShort(x.t.ansDate)}は「${x.t.lastAns === 'worse' ? '悪くなった' : 'まだ'}」）` : '';
       return `<div style="padding:8px 2px;border-top:1px solid var(--border);"><div style="font-size:13px;font-weight:800;">🩺 効いた？ ${what}（${fmtDateShort(x.t.date)}から治療）　<span class="nui-mono">${who}</span></div>
         <div style="font-size:12px;color:var(--muted);margin:2px 0 6px;">${E(_vfDrugTxt(x.t))}${ans}</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">${b('治った', `vfOutcome('${E(x.id)}','cured')`, true)}${b('まだ', `vfOutcome('${E(x.id)}','still')`)}${b('悪くなった', `vfOutcome('${E(x.id)}','worse')`)}</div></div>`; }).join('')}</div>`;
+        ${(() => { const w = _vfWatchTxt(x.t, td); return w ? `<div style="font-size:12px;margin:-2px 0 6px;line-height:1.5;">${w}</div>` : ''; })()}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${b('治った', `vfOutcome('${E(x.id)}','cured')`, true)}${b('まだ・様子見', `vfOutcome('${E(x.id)}','still')`)}${b('悪くなった', `vfOutcome('${E(x.id)}','worse')`)}</div></div>`; }).join('')}</div>`;
 }
 function _vfFuRefresh() {
   try { if (document.getElementById('page-home')?.classList.contains('active') && window.nuiRenderHome) window.nuiRenderHome(); } catch (e) {}
@@ -12743,11 +12817,56 @@ function vfDoseDone(id, dt) { const t = (_vfData().treatments || {})[id]; if (!t
 async function vfOutcome(id, v) {
   const t = (_vfData().treatments || {})[id]; if (!t) return; const td = today();
   if (v === 'cured') { const up = { ['treatments/' + id + '/outcome']: 'cured', ['treatments/' + id + '/outcomeDate']: td }; if (_vfCourse(t) > 1 && addDays(t.date, _vfCourse(t) - 1) > td) up['treatments/' + id + '/stop'] = td; if (_vfWrite(up)) _vfFuRefresh(); return; }
+  if (!window._vfFuQuick) { vfFuSheet(id, v); return; }   /* ★ 版0378：次にいつ聞くか・薬を変えるか・所見だけ書くかを選ぶ */
   const up = { ['treatments/' + id + '/lastAns']: v, ['treatments/' + id + '/ansDate']: td, ['treatments/' + id + '/checkAt']: addDays(td, 2), ['treatments/' + id + '/' + (v === 'worse' ? 'worseN' : 'stillN')]: (+t[v === 'worse' ? 'worseN' : 'stillN'] || 0) + 1 };
   if (!_vfWrite(up)) return; _vfFuRefresh();
   const cat = _vfDzCat(t.complaint), wz = v === 'worse';
   const msg = (wz ? '悪くなっているときは、すぐ獣医さんに連絡してください。\n\n' : '') + (cat === 'geri' ? '下痢が続くときは、「小原家畜診療所の治療パターン」の「② 3日以上続く」に切りかえてください。' : cat === 'pneu' ? '肺炎が治らないときは、薬を変えるか獣医さんに相談してください。' : '治らないときは、薬を変えるか獣医さんに相談してください。') + '\n2日後にもう一度「効いた？」を出します。\n\n治療の画面を開いて、薬を変えますか？';
   if (await appConfirm(msg)) vfDoseChange(id);
+}
+// ★ 版0378：「まだ・様子見」「悪くなった」を押したとき。薬を変える／薬なしで様子を見る（次に聞く日を選ぶ）／所見だけ記録する
+function vfFuSheet(id, v) {
+  const t = (_vfData().treatments || {})[id]; if (!t) return; const td = today(), E = _stEsc, wz = v === 'worse';
+  const we = _vfWatchEnd(t), cat = _vfDzCat(t.complaint);
+  const opts = [[2, '2日後'], [3, '3日後'], [5, '5日後'], [7, '1週間後']].map(([n, l]) => [addDays(td, n), `${l}（${fmtDateShort(addDays(td, n))}）`]);
+  if (we && we > td && !opts.some(o => o[0] === we)) opts.push([we, `効き終わるころ（${fmtDateShort(we)}）`]);
+  opts.sort((a, b) => a[0].localeCompare(b[0]));
+  const def = we && we > td && !wz ? we : addDays(td, 2);
+  const advice = wz ? '悪くなっているときは、すぐ獣医さんに連絡してください。' : cat === 'geri' ? '下痢が続くときは、「小原家畜診療所の治療パターン」の「② 3日以上続く」に切りかえてください。' : cat === 'pneu' ? '肺炎が治らないときは、薬を変えるか獣医さんに相談してください。' : '治らないときは、薬を変えるか獣医さんに相談してください。';
+  document.getElementById('vffu-modal')?.remove();
+  const el = document.createElement('div'); el.id = 'vffu-modal'; el.className = 'modal-overlay open'; el.style.zIndex = 2300;
+  el.innerHTML = `<div class="modal" style="max-width:460px;"><div class="modal-header" style="display:flex;flex-wrap:nowrap;gap:8px;"><div class="modal-title" style="flex:1;">${wz ? '悪くなった' : 'まだ・様子見'}：${E(_vfWho2(t.cowId))}</div><button class="modal-close" onclick="document.getElementById('vffu-modal').remove()">✕</button></div>
+    <div style="font-size:12px;color:var(--muted);margin:4px 0 8px;">${E(_vfTxName(t))}（${fmtDateShort(t.date)}から）・${E(_vfDrugTxt(t) || '薬なし')}${_vfWatchTxt(t, td) ? '<br>' + _vfWatchTxt(t, td) : ''}</div>
+    <div style="font-size:12px;${wz ? 'color:var(--warn);font-weight:700;' : 'color:var(--muted);'}margin-bottom:10px;line-height:1.5;">${E(advice)}</div>
+    <button class="btn btn-primary" style="width:100%;margin-bottom:8px;" onclick="vfFuGo('${E(id)}','${v}','change')">💊 薬を変える・足す</button>
+    <button class="btn btn-secondary" style="width:100%;margin-bottom:12px;" onclick="vfFuGo('${E(id)}','${v}','obs')">📝 薬なしで、体温・ようすだけ記録する</button>
+    <div style="border-top:1px solid var(--border);padding-top:10px;font-size:13px;font-weight:700;">薬はそのまま様子を見る</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;">次に「効いた？」を聞く日</div><select id="vffu-next" style="width:100%;font-size:15px;margin:4px 0 0;">${opts.map(([d, l]) => `<option value="${d}" ${d === def ? 'selected' : ''}>${E(l)}</option>`).join('')}</select>
+    <button class="btn btn-secondary" style="width:100%;margin-top:8px;" onclick="vfFuGo('${E(id)}','${v}','wait')">このまま様子を見る</button></div>`;
+  document.body.appendChild(el);
+}
+function vfFuGo(id, v, how) {
+  const t = (_vfData().treatments || {})[id]; if (!t) return; const td = today();
+  const nx = how === 'wait' ? ((document.getElementById('vffu-next') || {}).value || addDays(td, 2)) : addDays(td, 2);
+  const up = { ['treatments/' + id + '/lastAns']: v, ['treatments/' + id + '/ansDate']: td, ['treatments/' + id + '/checkAt']: nx, ['treatments/' + id + '/' + (v === 'worse' ? 'worseN' : 'stillN')]: (+t[v === 'worse' ? 'worseN' : 'stillN'] || 0) + 1 };
+  if (!_vfWrite(up)) return; document.getElementById('vffu-modal')?.remove();
+  if (how === 'change') { vfDoseChange(id); return; }
+  if (how === 'obs') { vfObsForm(id); return; }
+  _vfFuRefresh(); try { showToast && showToast(`${fmtDateShort(nx)}にまた聞きます`); } catch (e) {}
+}
+// 所見だけ記録：牛と病名が入った状態で治療の画面を開く。薬は入れずに体温・ようす・メモだけ保存できる（前の治療は続いたまま）
+function vfObsForm(id) {
+  const t = (_vfData().treatments || {})[id]; if (!t) return; const M = _vfIdMap(), cid = M[String(t.cowId)] || String(t.cowId);
+  _vfF = _vfBlank({ cow: cid, kubun: '治療', what: t.complaint || '', obsOf: id });
+  try { const mc = document.getElementById('modal-cow'); if (mc && mc.classList.contains('open')) closeModal('modal-cow'); } catch (e) {}
+  if (!document.getElementById('page-vet').classList.contains('active')) switchTab('vet');
+  renderFarmVet(); try { window.scrollTo(0, 0); } catch (e) {}
+}
+// 同じ牛で、いま続いている治療（所見だけの記録をつなぐ先）
+function _vfOpenTxFor(cid, date, what) {
+  const M = _vfIdMap(), SUP = _vfSupSet(), cat = what ? _vfDzCat(what) : '';
+  const L = _vfTx().filter(({ id, t }) => (M[String(t.cowId)] || String(t.cowId)) === cid && t.date <= date && _vfActive(t, date, SUP, id)).sort((a, b) => b.t.date.localeCompare(a.t.date));
+  return (cat && L.find(x => _vfDzCat(x.t.complaint) === cat)) || L[0] || null;
 }
 // 薬を変える・足す：牛と前の薬が入った状態で治療の画面を開く。登録すると、前の治療は「薬を変えた」で終わりにする
 function vfDoseChange(id) {
@@ -13172,7 +13291,7 @@ function vtEdit(id) {
 // 30日たっても転帰がない処置は「治癒」にする（薬品管理ツールと同じきまり。予防投与は付けない）
 function _vtAutoOutcome() {
   if (!_vfClinic() || !window._vetLoaded) return; const td = today(), up = {};
-  Object.entries(_vfData().treatments || {}).forEach(([id, t]) => { if (!t || t.outcome || t.preventive || !t.date) return; const a = addDays(t.date, 30); if (a <= td) { up['treatments/' + id + '/outcome'] = '10'; up['treatments/' + id + '/outcomeDate'] = a; up['treatments/' + id + '/outcomeAuto'] = true; } });
+  Object.entries(_vfData().treatments || {}).forEach(([id, t]) => { if (!t || t.outcome || t.preventive || t.obs || !t.date) return; const a = addDays(t.date, 30); if (a <= td) { up['treatments/' + id + '/outcome'] = '10'; up['treatments/' + id + '/outcomeDate'] = a; up['treatments/' + id + '/outcomeAuto'] = true; } });
   if (Object.keys(up).length) _vfWrite(up);
 }
 // ===== 🚗 外部の牛・往診（版0363） =====
@@ -15458,7 +15577,53 @@ function _vfWdSummary() {
   const unk = (F.items || []).map(it => d.drugs[it.drugId]).filter(x => x && (x.wdUnknown || ((VF_DRUGS[x.name] || {}).vetWd && !(+x.wdMeat > 0)))).map(x => x.name);
   const pre = (unk.length ? `<div style="border-radius:10px;border:1px solid var(--warn);padding:8px 11px;font-size:12px;margin:4px 0 8px;color:var(--warn);">⚠ ${_stEsc(unk.join('・'))} は休薬日数がまだ入っていません。出荷の前に説明書で確かめてください。</div>` : '') + (clash ? `<div style="border-radius:10px;background:#3a0d0d;border:1px solid #ef4444;padding:9px 11px;font-size:13px;margin:4px 0 8px;">⛔ ${_stEsc(clash)}<br>どちらかを外してください。</div>` : '') + (cau ? `<div style="border-radius:10px;border:1px solid var(--warn);padding:8px 11px;font-size:12px;margin:4px 0 8px;color:var(--warn);">⚠ ${_stEsc(cau)}</div>` : '');
   (F.items || []).forEach(it => { const x = d.drugs[it.drugId]; if (!x) return; const wd = +x.wdMeat || 0; if (!(wd > 0) || !F.date) return; const e = addDays(F.date, (+it.days || 1) - 1 + wd); if (e > best) { best = e; nm = x.name; } });
-  return pre + (best ? `<div style="border-radius:10px;background:#3d2800;border:1px solid var(--warn);padding:9px 11px;font-size:14px;margin:4px 0 8px;">⚠ 出荷できないのは <b>${fmtDate(best)}</b> まで <span style="font-size:11px;color:var(--muted);">（いちばん長い薬：${_stEsc(_vfDisp(nm))}）</span></div>` : '');
+  return pre + (best ? `<div style="border-radius:10px;background:#3d2800;border:1px solid var(--warn);padding:9px 11px;font-size:14px;margin:4px 0 8px;">⚠ 出荷できないのは <b>${fmtDate(best)}</b> まで <span style="font-size:11px;color:var(--muted);">（いちばん長い薬：${_stEsc(_vfDisp(nm))}）</span></div>` : '') + _vfShipClashHTML();
+}
+// ★ 版0378：出荷予定（廃用肥育）の牛に、出荷予定より休薬が長くなる薬を入れたとき。打つ前に気づけるように、休薬の短い同じ種類の薬も出す
+function _vfShipOf(cid) { const c = cows.find(x => x.id === cid) || (typeof retiredCows !== 'undefined' ? retiredCows : []).find(x => x.id === cid); return c && !c.shipDate && c.shipPlan ? c.shipPlan : ''; }
+function _vfShipClash(F) {
+  F = F || _vfF; if (!F || !F.date) return null; const d = _vfData(), E = _stEsc;
+  const ids = F.multi && F.multi.length > 1 ? F.multi.map(x => String(x).split(/\s/)[0]) : [String(F.cow || '').split(/\s/)[0]].filter(Boolean);
+  const ships = ids.map(id => [id, _vfShipOf(id)]).filter(x => x[1] && x[1] >= F.date); if (!ships.length) return null;
+  const ship = ships.map(x => x[1]).sort()[0];
+  const bad = (F.items || []).map(it => { const x = d.drugs[it.drugId]; if (!x) return null; const wd = +x.wdMeat || 0; if (!(wd > 0)) return null; const e = addDays(F.date, (+it.days || 1) - 1 + wd); return e > ship ? { it, x, e } : null; }).filter(Boolean);
+  if (!bad.length) return null;
+  const room = diffDays(ship, F.date);
+  const oral = y => { const r = String(y.route || (VF_DRUGS[y.name] || {}).r || ''); return r ? /経口|飲|えさ|混ぜ|散/.test(r) : /散|末|錠|顆粒|内服/.test(y.name || '') ? true : null; };   /* 注射と飲み薬は入れかえ先にしない */
+  const alt = []; bad.forEach(b => { const cat = _vfCat(b.x), ob = oral(b.x); Object.entries(d.drugs || {}).forEach(([id, y]) => { if (!y || y.hidden || id === b.it.drugId || y.wdUnknown || _vfCat(y) !== cat || (ob != null && oral(y) != null && oral(y) !== ob) || alt.some(a => a[0] === id) || (F.items || []).some(i => i.drugId === id)) return; const w = +y.wdMeat || 0; if (w + (+b.it.days || 1) - 1 <= room) alt.push([id, y, w]); }); });
+  alt.sort((a, b) => a[2] - b[2]);
+  return { ship, cows: ships.filter(x => x[1] === ship).map(x => x[0]), bad, alt: alt.slice(0, 5) };
+}
+function _vfShipClashHTML() {
+  const c = _vfShipClash(); if (!c) return ''; const E = _stEsc;
+  return `<div style="border-radius:10px;background:#3a0d0d;border:1px solid #ef4444;padding:9px 11px;font-size:13px;margin:4px 0 8px;line-height:1.55;">⛔ <b>${E(c.cows.join('・'))} は ${fmtDate(c.ship)} 出荷予定</b>です。<br>${c.bad.map(b => `${E(_vfDisp(b.x.name))} だと休薬が ${fmtDateShort(b.e)} まで（出荷予定より${diffDays(b.e, c.ship)}日あと）`).join('<br>')}
+    ${c.alt.length ? `<div style="margin-top:6px;font-size:12px;">休薬が出荷予定までに終わる同じ種類の薬：${c.alt.map(a => `<b>${E(_vfDisp(a[1].name))}</b>（休薬${a[2] ? a[2] + '日' : 'なし'}）`).join('、')}<br><span style="color:var(--muted);">効く病気・使える牛は説明書で確かめてください。出荷予定を延ばすときは牛の画面で直せます。</span></div>` : `<div style="margin-top:6px;font-size:12px;color:var(--muted);">休薬が出荷予定までに終わる同じ種類の薬は、リストにありません。出荷予定を延ばすか、獣医さんに相談してください。</div>`}</div>`;
+}
+// ★ 版0378：所見だけの記録のとき・前回と同じ治療
+function _vfObsBanner() {
+  const F = _vfF, E = _stEsc; if (!F || F.editId || F.vet || F.kubun !== '治療') return '';
+  const cid = String(F.cow || '').split(/\s/)[0]; if (!cid || (F.multi && F.multi.length > 1)) return '';
+  const ot = F.obsOf ? { id: F.obsOf, t: (_vfData().treatments || {})[F.obsOf] } : null;
+  if (ot && ot.t) return `<div style="border:1px solid var(--accent2);border-radius:9px;padding:8px 10px;margin-bottom:8px;font-size:12.5px;line-height:1.5;">📝 <b>${fmtDateShort(ot.t.date)}からの治療（${E(_vfTxName(ot.t))}）の経過</b>を記録します。薬は入れなくて大丈夫です。体温・ようす・メモを入れて「登録」してください。<div style="text-align:right;margin-top:4px;"><button type="button" class="st-act" onclick="_vfSnap();delete _vfF.obsOf;renderFarmVet()">やめる</button></div></div>`;
+  if ((F.items || []).some(x => x.drugId)) return '';
+  const o = _vfOpenTxFor(cid, F.date || today(), F.what); if (!o) return '';
+  return `<div style="font-size:12px;color:var(--muted);border:1px dashed var(--border);border-radius:9px;padding:7px 10px;margin-bottom:8px;line-height:1.5;">💡 ${fmtDateShort(o.t.date)}から治療中（${E(_vfTxName(o.t))}）。薬を入れずに登録すると、その治療の経過（体温・ようす）として残ります。</div>`;
+}
+function _vfSameHTML() {
+  const F = _vfF, E = _stEsc; if (!F || F.editId || F.prevT || F.obsOf || F.vet || (F.multi && F.multi.length > 1)) return '';
+  if ((F.items || []).some(x => x.drugId) || F.dz) return '';
+  const cid = String(F.cow || '').split(/\s/)[0]; if (!cid) return ''; const M = _vfIdMap(), td = F.date || today();
+  const L = _vfTx().filter(({ t }) => (M[String(t.cowId)] || String(t.cowId)) === cid && (t.drugs || []).some(g => (_vfData().drugs || {})[g.drugId] && !_vfData().drugs[g.drugId].hidden) && !t.obs && !t.autoFromTask && !t.autoFromBreeding && !t.extFarm && t.date <= td && diffDays(td, t.date) <= 180).sort((a, b) => b.t.date.localeCompare(a.t.date) || String(b.id).localeCompare(String(a.id)));
+  if (!L.length) return ''; const x = L[0];
+  return `<button type="button" onclick="vfSamePrev('${E(x.id)}')" style="width:100%;text-align:left;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">🔁 前回（${fmtDateShort(x.t.date)}）と同じにする</div><div style="font-size:11px;color:var(--muted);line-height:1.4;">${E(_vfTxName(x.t))}：${E(_vfDrugTxt(x.t))}（量は今の体重で計算しなおします）</div></button>`;
+}
+function vfSamePrev(id) {
+  const t = (_vfData().treatments || {})[id]; if (!t) return; _vfSnap(); const F = _vfF, D = _vfData().drugs || {};
+  const kub = t.kubun && VF_KUBUN.includes(t.kubun) ? t.kubun : F.kubun;
+  Object.assign(F, { kubun: kub, what: t.complaint && t.complaint !== t.kubun ? t.complaint : F.what, items: (t.drugs || []).filter(g => g.drugId && D[g.drugId] && !D[g.drugId].hidden).map(g => ({ drugId: g.drugId, qty: String(g.qty || ''), man: true, auto: true, ...(+g.days > 1 ? { days: +g.days } : {}) })) });
+  const miss = (t.drugs || []).filter(g => !D[g.drugId] || D[g.drugId].hidden).map(g => (D[g.drugId] || {}).name || '（消した薬）');
+  try { _vfReqty(); } catch (e) {} renderFarmVet();
+  if (miss.length) appAlert(`${miss.join('、')} はリストにない・かくした薬なので入れていません`);
 }
 function _vfCowHead() {
   const F = _vfF, E = _stEsc, td = today();
@@ -15517,6 +15682,7 @@ function renderFarmVet(cowId) {
       ${drugs.length ? '' : '<div style="font-size:12px;color:var(--warn);margin-bottom:8px;">薬を読み込んでいます…（出てこないときは下の「薬品のリスト」で足してください）</div>'}
       ${F.editId ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--warn);border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:13px;color:var(--warn);font-weight:700;"><span>✏️ ${fmtDateShort(F.date)} の記録を直しています</span><button type="button" class="st-act" onclick="_vfF=_vfBlank();renderFarmVet()">やめる</button></div>` : ''}
       ${_vtScopeHTML()}${_vfClinic() && F.scope === 'ext' && !F.editId ? _vtExtHTML() : _vfCowHead()}
+      ${_vfObsBanner()}${_vfSameHTML()}
       <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:10px;">
         <input id="vf-date" type="date" value="${E(F.date || td)}" style="flex:1;font-size:14px;padding:6px;">
         <span>作業者</span><input id="vf-worker" list="vf-workerlist" placeholder="だれ" value="${E(F.worker)}" style="width:96px;font-size:14px;padding:6px;"><datalist id="vf-workerlist">${workers.map(w => `<option value="${E(w)}">`).join('')}</datalist>
@@ -15551,7 +15717,7 @@ function renderFarmVet(cowId) {
       <div style="font-size:14px;font-weight:800;margin-bottom:8px;">📋 最近の記録</div>
       ${tr.length ? tr.map(x => { const end = vetMeatEnd(x); return `<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;">
         <div style="flex:1;min-width:0;"><div><b>${fmtDateShort(x.date)}</b>　<span onclick="${cows.some(c => c.id === x.cowId) ? `showCowDetail('${E(x.cowId)}')` : ''}" style="cursor:pointer;font-weight:800;">${E(x.cowId)}</span> ${E(cowDisplayName(x.cowId) || '')}　${E(x.kubun || '')}${x.status ? `（${E(x.status)}）` : ''}　${E(x.complaint && x.complaint !== x.kubun ? x.complaint : '')}</div>
-        <div style="color:var(--muted);">${(x.drugs || []).map(g => E(dn(g.drugId).name || '（削除された薬品）') + (g.qty ? ' ' + E(g.qty) + E(dn(g.drugId).unit || '') : '') + (g.route ? `（${E(g.route)}）` : '')).join('・')}${end ? `　<span style="color:${end >= td ? 'var(--warn)' : 'var(--muted)'};">休薬 〜${fmtDateShort(end)}</span>` : ''}${x.worker ? `　作業者 ${E(x.worker)}` : ''}</div>${x.memo ? `<div style="color:var(--info);">${E(x.memo)}</div>` : ''}</div>
+        <div style="color:var(--muted);">${x.obs ? `📝 経過（薬なし）${x.temp ? '・体温 ' + E(x.temp) + '℃' : x.tempBand ? '・' + E(x.tempBand) : ''}${x.memo ? '・' + E(x.memo) : ''}` : ''}${(x.drugs || []).map(g => E(dn(g.drugId).name || '（削除された薬品）') + (g.qty ? ' ' + E(g.qty) + E(dn(g.drugId).unit || '') : '') + (g.route ? `（${E(g.route)}）` : '')).join('・')}${end ? `　<span style="color:${end >= td ? 'var(--warn)' : 'var(--muted)'};">休薬 〜${fmtDateShort(end)}</span>` : ''}${x.worker ? `　作業者 ${E(x.worker)}` : ''}</div>${x.memo ? `<div style="color:var(--info);">${E(x.memo)}</div>` : ''}</div>
         <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;"><button class="st-act" onclick="vfEditTreat('${E(x.id)}')">直す</button><button class="st-act" onclick="deleteFarmTreat('${E(x.id)}')">削除</button></div></div>`; }).join('') : '<div style="font-size:12px;color:var(--muted);">まだ記録はありません</div>'}
     </div>`}
     ${_vfStatsHTML()}
@@ -15740,6 +15906,7 @@ function saveFarmTreat(again) {
   // ★ まとめて記録：選んだ牛それぞれに同じ記録を入れる
   if (F.multi && F.multi.length > 1) {
     const ids = [...new Set(F.multi.map(x => String(x).split(/\s/)[0]))]; let ok = 0;   // 同じ牛を2回選んでいても1回だけ
+    { const sc = _vfShipClash(F); if (sc && !confirm(`${sc.cows.join('・')} は ${fmtDate(sc.ship)} 出荷予定です。\nこの薬だと休薬が ${fmtDate(sc.bad.map(b => b.e).sort().pop())} まで続き、出荷予定に間に合いません。\n\nこのまま記録しますか？`)) return; }   // ★ 版0378
     ids.forEach((id, k) => { _vfF = Object.assign({}, F, { cow: id, multi: null, _bulk: true, items: F.items.map(x => ({ ...x })), vtOki: k === 0 ? F.vtOki : [] }); if (saveFarmTreat._one(again)) ok++; });   // 置き薬は1頭目（代表の牛）にだけ記録する（薬品管理ツールと同じ）
     _vfF = _vfBlank({ date: F.date, worker: F.worker }); renderFarmVet();
     appAlert(`💊 ${ok}頭に記録しました`); return;
@@ -15757,7 +15924,13 @@ saveFarmTreat._one = function (again) {
   F.items = _vfDedupeItems(F.items);   // ★ 版0367：保存の前にも、同じ薬の行を1つにする
   const items = (F.vet && F.vetDrugs !== 'known') ? [] : F.items.filter(x => x.drugId && (!F.vet || x.man)).map(x => ({ drugId: x.drugId, qty: parseFloat(x.qty) || 0, ...(+x.days > 1 ? { days: +x.days } : {}) }));
   const rxS = F.vet ? _vfRxStartDate(F) : '', rxI = F.vet ? (F.rx || []).filter(x => x.drugId).map(x => ({ drugId: x.drugId, qty: parseFloat(x.qty) || 0, days: Math.max(1, +x.days || 1), ...(+x.per > 1 ? { per: +x.per } : {}) })) : [];
-  if (!items.length && !F.vet && !(_vfClinic() && F.kubun !== '予防的投与')) { alert('薬品を選んでください'); return; }   // ★ 版0368：診療所は薬なしの診療（経過観察・置き薬だけ・死亡確認など）も記録できる（薬品管理ツールと同じ）
+  let _obsOf = '';
+  if (!items.length && !F.vet && F.kubun === '治療' && !F.editId) {   // ★ 版0378：薬なし＝体温・ようすだけの記録（続いている治療があれば、その経過としてつなぐ）
+    const ot = F.obsOf && (_vfData().treatments || {})[F.obsOf] ? { id: F.obsOf } : _vfOpenTxFor(cowId, F.date, F.what);
+    if (ot) _obsOf = ot.id;
+    else if (!_vfClinic()) { if (!(F.temp || F.tband || F.status || String(F.memo || '').trim() || String(F.what || '').trim())) { alert('薬か、体温・ようす・メモを入れてください'); return; } if (!F._bulk && !confirm('薬は入れずに、体温・ようすだけ記録しますか？')) return; _obsOf = '-'; }
+  }
+  if (!items.length && !F.vet && !_obsOf && !(_vfClinic() && F.kubun !== '予防的投与') && !(F.editId && (_vfData().treatments || {})[F.editId]?.obs)) { alert('薬品を選んでください'); return; }   // ★ 版0368：診療所は薬なしの診療（経過観察・置き薬だけ・死亡確認など）も記録できる（薬品管理ツールと同じ）
   const d = _vfData();
   // ★ 2026/12/01：何日か続けて打つ薬は、最後の日から休薬を数える
   const maxMeat = Math.max(0, ...items.map(i => { const w = +((d.drugs[i.drugId] || {}).wdMeat) || 0; return w > 0 ? w + ((+i.days || 1) - 1) : 0; }), ...rxI.map(i => { const w = +((d.drugs[i.drugId] || {}).wdMeat) || 0; return w > 0 ? diffDays(rxS, F.date) + w + (i.days - 1) : 0; }));   // ★ 処方の薬は、始める日から数える
@@ -15768,6 +15941,7 @@ saveFarmTreat._one = function (again) {
     ...(F.status ? { status: F.status } : {}), ...(F.worker ? { worker: F.worker.trim() } : {}), ...(F.temp ? { temp: F.temp } : {}), ...(F.tband ? { tempBand: _vfTbLabel(F.tband) } : {}),
     ...(rep ? { hanshoku: true, hanshokuType: F.kubun } : {}), ...((F.kubun === 'ワクチン' || F.kubun === '予防的投与') ? { preventive: true } : {}) };
   if (F.move) rec.moveTo = F.move;
+  if (_obsOf) { rec.obs = true; if (_obsOf !== '-') rec.obsOf = _obsOf; }
   // ★ 2026/11/26：同じ牛・同じ日・同じ薬の治療がもう入っていたら、二重に入れない（保存を2回押した・同じ牛を2回選んだ など）
   if (!F.editId) try { const sig = _vetSig(rec), ex = Object.values(d.treatments || {}).some(t => _vetSig(t) === sig);
     if (ex) { if (F._bulk) return false; if (!confirm(`${cowId} には ${fmtDate(F.date)} に同じ治療がもう入っています。もう1回入れますか？`)) return; }
@@ -15776,6 +15950,7 @@ saveFarmTreat._one = function (again) {
       if (hit) { const nm = (hit.drugs || []).filter(g => ids.has(g.drugId)).map(g => (d.drugs[g.drugId] || {}).name).filter(Boolean).join('、');
         if (F._bulk) return false;
         if (!confirm(`${cowId} には ${fmtDate(F.date)} に「${nm}」の記録がもうあります${hit.autoFromBreeding ? '（繁殖の予定から自動で記録されたもの）' : ''}。\n\n同じ処置なら「キャンセル」を押してください（在庫が2回減ってしまいます）。別の処置として入れるなら「OK」。`)) return; } } } catch (e) {}
+  if (!F._bulk && !F._shipOk) { const sc = _vfShipClash(F); if (sc && !confirm(`${sc.cows.join('・')} は ${fmtDate(sc.ship)} 出荷予定です。\nこの薬だと休薬が ${fmtDate(sc.bad.map(b => b.e).sort().pop())} まで続き、出荷予定に間に合いません。\n\nこのまま記録しますか？`)) return; }
   const _tid = F.editId || ('f_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
   let _vtUp = {}; try { _vtUp = _vtRecExtra(F, rec, _tid); } catch (e) { console.error('vtRecExtra', e); }
   if (F._ext) { const xa = _vtExtList().find(x => x.id === cowId); rec.extFarm = (xa && xa.farm) || F.extFarm || ''; }   // ★ 版0363：外部の牛の農家名を残す（カルテ・年報で使う）
@@ -15787,6 +15962,7 @@ saveFarmTreat._one = function (again) {
   const _low0 = _vfClinic() ? new Set(_vsLowList().map(x => x[0])) : null;
   if (!_vfWrite(Object.assign({ ['treatments/' + _tid]: rec }, _vtUp))) return;
   if (_low0) { try { const nw = _vsLowList().filter(x => !_low0.has(x[0])).map(x => x[1].name); if (nw.length) setTimeout(() => appAlert(`📦 在庫が少なくなりました（要発注）：${nw.join('、')}`), 400); } catch (e) {} }   // ★ 版0364：この処置で要発注になった薬を知らせる
+  if (_obsOf && _obsOf !== '-' && (_vfData().treatments || {})[_obsOf]) { const o = _vfData().treatments[_obsOf]; const uo = { ['treatments/' + _obsOf + '/ansDate']: F.date > (o.ansDate || '') ? F.date : o.ansDate }; if (!o.checkAt || o.checkAt <= F.date) uo['treatments/' + _obsOf + '/checkAt'] = addDays(F.date, 2); _vfWrite(uo); }   // 所見を書いたら、その治療は続いている（効いた？は2日後）
   if (F.prevT && (_vfData().treatments || {})[F.prevT]) _vfWrite({ ['treatments/' + F.prevT + '/outcome']: 'changed', ['treatments/' + F.prevT + '/outcomeDate']: F.date, ['treatments/' + F.prevT + '/stop']: F.date });   // ★ 12/02：薬を変えたら、前の治療はここで終わり
   try { if (F.worker) localStorage.setItem('_vfWorker', F.worker.trim()); } catch (e) {}
   // 移動先の牛群：その日に牛群を移した記録を残す
@@ -15797,6 +15973,7 @@ saveFarmTreat._one = function (again) {
   }
   if (F._bulk) return true;
   if (F.editId) { _vfF = _vfBlank({ date: F.date, worker: F.worker }); renderFarmVet(); appAlert('処置の記録を直しました'); return true; }
+  if (_obsOf && !again) { _vfF = _vfBlank({ date: F.date, worker: F.worker }); renderFarmVet(); appAlert(_obsOf !== '-' ? '📝 体温・ようすを記録しました（治療はそのまま続いています）' : '📝 体温・ようすを記録しました'); return true; }
   _vfF = again ? _vfBlank({ date: F.date, worker: F.worker, kubun: F.kubun, status: F.status, items: F.items.map(x => ({ ...x })), what: F.what, dz: F.dz, pat: F.pat, sel: F.sel, vtLarge: F.vtLarge, vtLargeReal: F.vtLargeReal, vtCode: F.vtCode, vtPat: F.vtPat, vtChk: F.vtChk ? JSON.parse(JSON.stringify(F.vtChk)) : undefined, vtRin: F.vtRin, vtRinAuto: F.vtRinAuto, vtP: F.vtP, vtR: F.vtR }) : _vfBlank({ date: F.date, worker: F.worker });   // 続けて次の牛：病名・現症・稟告は引きつぐ（置き薬・転帰は引きつがない）
   renderFarmVet();
   const c = document.getElementById('vf-cow'); if (again && c) c.focus();
@@ -21832,6 +22009,81 @@ function embryoDonorSire(no) {
   return '';
 }
 // 胚番号から、採卵記録・胚在庫・採卵シートを辿ってステージ（CM/EB/BL/EX/MO等）を引く
+// ★ 版0380：胚のランク（A〜D）。採卵記録・胚の在庫から。見つからなければ ''
+function embryoRankOf(no) {
+  if (!no) return ''; const key = String(no).trim().split(/[\s　／/]/)[0]; if (!key) return '';
+  const R = v => { const m = String(v || '').toUpperCase().match(/[A-D]/); return m ? m[0] : ''; };
+  for (const r of (typeof collectionRecordsNew !== 'undefined' ? collectionRecordsNew : [])) {
+    const f1 = (r.frozenEmbryos || []).find(e => String(e.no || '').trim() === key); if (f1 && R(f1.rank)) return R(f1.rank);
+    const f2 = (r.freshEmbryos || []).find(e => String(e.embryoNo || '').trim() === key); if (f2 && R(f2.rank || f2.cultureRank)) return R(f2.rank || f2.cultureRank);
+    const f3 = (r.cultureEmbryos || []).find(e => String(e.embryoNo || '').trim() === key); if (f3 && R(f3.cultureRank || f3.rank)) return R(f3.cultureRank || f3.rank);
+  }
+  const inv = (typeof embryoInventory !== 'undefined' ? embryoInventory : []).find(e => (e.embryoDetails || []).some(d => d.no === key));
+  if (inv) { const d = (inv.embryoDetails || []).find(x => x.no === key); if (d && R(d.rank)) return R(d.rank); }
+  return '';
+}
+/* ★ 版0380：2卵移植の成績と見込み
+   ・1回の移植で何個入れたか＝その日の「ET実施」の記録の胚番号の数（同じ番号は1つ）。授精簿のメモ「2個移植：…」も見る
+   ・受胎・不受胎は受胎率と同じ _insemOutcomes を使う（数え方を1つにする）
+   ・双子かどうか＝移植から255〜300日に生まれた子牛の頭数（死産も数える）／分娩記録の双子。まだ生まれていなければ「受胎中」
+   ・見込み＝1卵移植のランクごとの「胚1個が育つ割合」p から、双子 pA×pB、少なくとも1頭 1−(1−pA)(1−pB)（2つの胚は別々に育つと考えたとき） */
+function _etEmbryosOf(cowId, date, m) {
+  const c = cows.find(x => x.id === cowId) || (typeof retiredCows !== 'undefined' ? retiredCows : []).find(x => x.id === cowId); const out = [];
+  const add = (no, memo) => { no = String(no || '').trim(); if (!no || out.some(o => o.no === no)) return; let rk = embryoRankOf(no); if (!rk) { const mm = String(memo || '').match(/\b(?:CM|EB|BL|EX|MO|ML|EM|HB|XB)([A-D])\b/); if (mm) rk = mm[1]; } out.push({ no, rank: rk || '?' }); };
+  (c && c.events || []).forEach(e => { if (e.type !== 'et_done' || e.date !== date) return; const mm = String(e.memo || '').match(/胚番号[:：]\s*([^\s／/]+)/); if (mm) add(mm[1], e.memo); });
+  String(m || '').replace(/2個移植[:：]\s*([^\s／/]+)/g, (_, no) => { add(no, ''); return ''; });
+  return { cow: c, list: out };
+}
+function _etBirthCount(cow, date) {
+  if (!cow) return 0; const lo = addDays(date, 255), hi = addDays(date, 300);
+  const ks = (typeof calves !== 'undefined' ? calves : []).filter(k => k.damId === cow.id && k.dob && k.dob >= lo && k.dob <= hi).length;
+  const cr = (typeof calvingRecords !== 'undefined' ? calvingRecords : []).filter(r => r.cowId === cow.id && r.date >= lo && r.date <= hi);
+  const crn = Math.max(0, ...cr.map(r => r.twin ? 2 : Math.max(1, (r.calves || []).length)));
+  const ev = (cow.events || []).filter(e => e.type === 'calving' && e.date >= lo && e.date <= hi);
+  const evn = ev.length ? Math.max(...ev.map(e => /双子/.test(e.memo || '') ? 2 : 1)) : 0;
+  return Math.max(ks, crn, evn);
+}
+function _etMultiStats(from, to) {
+  const single = {}, multi = {}, three = []; const td = today();
+  _insemOutcomes(from, to).forEach(o => {
+    if (!o.isET || o.excluded || o.preStart) return;
+    const { cow, list } = _etEmbryosOf(o.cowId, o.rec.date, o.rec.m);
+    const n = Math.max(1, list.length), born = _etBirthCount(cow, o.rec.date), pos = o.pos || born > 0;   // 生まれていれば受胎（妊娠鑑定の記録が抜けていても）
+    if (n === 1) { const rk = (list[0] || {}).rank || '?'; if (rk === '?') return; const S = single[rk] = single[rk] || { pos: 0, n: 0 }; S.n++; if (pos) S.pos++; return; }
+    const key = list.map(x => x.rank).sort().join('＋');
+    let res = 'neg';
+    if (pos) {
+      const nx = (cow && cow.events || []).filter(e => e.date > o.rec.date && (e.type === 'et_done' || e.type === 'ai_done')).map(e => e.date).sort()[0] || '9999';
+      const ab = (cow && cow.events || []).some(e => (e.type === 'abortion' || e.type === 'miscarriage') && e.date > o.rec.date && e.date < nx);
+      res = born >= 2 ? 'twin' : born === 1 ? 'single' : ab ? 'abort' : addDays(o.rec.date, 300) < td ? 'unknown' : 'preg';
+    }
+    if (n >= 3) { three.push({ key, res }); return; }
+    const M = multi[key] = multi[key] || { n: 0, pos: 0, twin: 0, single: 0, abort: 0, preg: 0, unknown: 0 };
+    M.n++; if (pos) M.pos++; if (res !== 'neg') M[res]++;
+  });
+  return { single, multi, three };
+}
+function _etMultiHTML(from, to) {
+  const S = _etMultiStats(from, to), E = _stEsc;
+  const keys = Object.keys(S.multi); if (!keys.length && !S.three.length) return '';
+  const p = rk => { const x = S.single[rk]; return x && x.n ? x.pos / x.n : null; };
+  const pct = v => v == null ? '—' : Math.round(v * 100) + '%';
+  const ranks = ['A', 'B', 'C', 'D'].filter(r => S.single[r] && S.single[r].n);
+  const combos = [...new Set([...keys.filter(k => !k.includes('?')), ...(p('A') != null ? ['A＋A'] : []), ...(p('A') != null && p('B') != null ? ['A＋B'] : []), ...(p('B') != null ? ['B＋B'] : [])])].sort();
+  const few = n => n < 10 ? `<span style="font-size:10.5px;color:var(--warn);">（参考：${n}回だけ）</span>` : '';
+  const row = k => { const M = S.multi[k] || { n: 0, pos: 0, twin: 0, single: 0, abort: 0, preg: 0, unknown: 0 }; const [a, b] = k.split('＋'), pa = p(a), pb = p(b);
+    const exT = pa != null && pb != null ? pa * pb : null, ex1 = pa != null && pb != null ? 1 - (1 - pa) * (1 - pb) : null;
+    return `<div style="border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:var(--bg2);">
+      <div style="font-size:14px;font-weight:800;">${E(k)} ランク <span style="font-size:12px;font-weight:600;color:var(--muted);">${M.n ? `${M.n}回移植` : 'まだ移植していません'}</span> ${M.n ? few(M.n) : ''}</div>
+      ${M.n ? `<div style="font-size:12.5px;margin-top:5px;line-height:1.7;">実際：受胎 <b>${M.pos}/${M.n}回</b>　→ 👯 双子 <b>${M.twin}</b>・単子 <b>${M.single}</b>・流産 <b>${M.abort}</b>${M.preg ? `・受胎中 ${M.preg}` : ''}${M.unknown ? `・分娩の記録なし ${M.unknown}` : ''}</div>` : ''}
+      ${exT != null ? `<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6;">見込み（1卵移植の成績から計算）：少なくとも1頭受胎 ${pct(ex1)}・双子 ${pct(exT)}</div>` : ''}</div>`; };
+  return `<div style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;margin:16px 0 10px;">👯 2卵移植（ランクの組み合わせ別）</div>
+    ${ranks.length ? `<div style="background:var(--bg3);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.7;"><b>胚1個が育つ割合</b>（1卵移植の受胎率）<br>${ranks.map(r => `${r}ランク：<b>${pct(p(r))}</b>（${S.single[r].pos}/${S.single[r].n}回）${few(S.single[r].n)}`).join('<br>')}</div>` : '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">ランクが入っている1卵移植がまだないので、見込みは出せません。</div>'}
+    ${combos.map(row).join('')}
+    ${keys.filter(k => k.includes('?')).length ? `<div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">ランクがわからない胚が入った2卵移植：${keys.filter(k => k.includes('?')).reduce((a, k) => a + S.multi[k].n, 0)}回（上には入れていません）</div>` : ''}
+    ${S.three.length ? `<div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">3個以上の移植：${S.three.length}回（${S.three.map(x => E(x.key) + '→' + ({ neg: '不受胎', twin: '双子', single: '単子', abort: '流産', preg: '受胎中', unknown: '分娩の記録なし' }[x.res])).join('、')}）</div>` : ''}
+    <div style="font-size:11px;color:var(--muted);line-height:1.6;">見込みは、2つの胚が別々に育つと考えた計算です。実際は同じ受卵牛に入るので、牛の状態がよいと2つとも育ちやすく、悪いと2つとも育ちにくくなり、見込みとずれます。件数が少ないうちは、実際の回数の方を見てください。双子の妊娠は流産・早産・後産停滞が起きやすいので、流産の数もいっしょに見てください。</div>`;
+}
 function embryoStageOf(no) {
   if (!no) return '';
   const key = String(no).trim().split(/[\s　／/]/)[0];
@@ -22891,6 +23143,7 @@ function renderStats() {
           <div style="background:var(--bg3);border-radius:10px;padding:12px;">
             ${frozenStageRows}
           </div>` : ''}
+          ${(() => { try { return _etMultiHTML(statsDateFrom, statsDateTo); } catch (e) { console.error('etMulti', e); return ''; } })()}
         </div>`;
     })()}
   `;
@@ -42727,7 +42980,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120377';
+const APP_BUILD = '2026120380';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
