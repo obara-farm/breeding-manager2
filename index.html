@@ -15092,10 +15092,10 @@ function _vfOutApply(z, F, out) {
       if (bad.some(n => VET.includes(n))) { out[q] = vetNote(bad); continue; }
       const o = [...new Set(g.o.map(n => isO(n) ? alt(n) : n).filter(Boolean))];
       if (!o.length) { out[q] = vetNote(bad); continue; }
-      bad.forEach(n => { const a = alt(n); if (a) msgs.push(`${E0(n)}が${st(n)}ので、${E0(a)}にしました`); else if (g.k === 'sub' && z.id === 'pneu') { if (n === 'ドラクシンKP' && o.includes('ドラクシン')) msgs.push(`ドラクシンKPが${st(n)}ので、ドラクシン${_vfMeloxOut() ? '' : '＋メタカム（熱はメタカムでおさえます）'}にしました`); else if (n === 'ドラクシン' && o.includes('ドラクシンKP')) msgs.push(`ドラクシンが${st(n)}ので、ドラクシンKP（休薬24日）にしました`); } else gone.push(n); });
-      out[q] = Object.assign({}, g, { o, def: 0 }); continue; }
+      bad.forEach(n => { const a = alt(n); if (g.off) gone.push(n); else if (a) msgs.push(`${E0(n)}が${st(n)}ので、${E0(a)}にしました`); else if (g.k === 'sub' && z.id === 'pneu') { if (n === 'ドラクシンKP' && o.includes('ドラクシン')) msgs.push((F.pat || 0) === 1 && fever && !isO('レスフロール') ? `ドラクシンKPが${st(n)}ので、ドラクシンにしました（熱はレスフロールの消炎鎮痛剤でおさえます）` : `ドラクシンKPが${st(n)}ので、ドラクシン${_vfMeloxOut() ? '' : '＋メタカム（熱はメタカムでおさえます）'}にしました`); else if (n === 'ドラクシン' && o.includes('ドラクシンKP')) msgs.push(`ドラクシンが${st(n)}ので、ドラクシンKP（休薬24日）にしました`); } else gone.push(n); });
+      out[q] = Object.assign({}, g, { o, def: g.off ? null : 0 }); continue; }
     if (g.t === 'one' || g.t === 'opt' || g.t === 'miss') { if (!g.n || !isO(g.n)) continue;
-      if (z.id === 'pneu' && /ニューフロール/.test(g.n)) { const r = fever ? 'レスフロール' : 'フロルガン'; if (has(r)) { out[q] = { t: 'one', n: r, d: 1, l: '主な抗生剤（ロングタイプ・1回）', k: g.k }; msgs.push(`ニューフロールが${st(g.n)}ので、代わりに${fever ? 'レスフロール（1回・消炎鎮痛剤入り）にしました（熱があるとき）' : 'フロルガン（1回）にしました（熱がないとき）'}`); continue; } }
+      if (z.id === 'pneu' && /ニューフロール/.test(g.n)) { const r = fever ? 'レスフロール' : 'フロルガン'; if (g.keep) { if (has(r)) out[q] = Object.assign({}, g, { n: r, d: 1 }); else out.splice(q, 1); continue; } if (has(r)) { out[q] = { t: 'one', n: r, d: 1, l: '主な抗生剤（ロングタイプ・1回）', k: g.k }; msgs.push(`ニューフロールが${st(g.n)}ので、代わりに${fever ? 'レスフロール（1回・消炎鎮痛剤入り）にしました（熱があるとき）' : 'フロルガン（1回）にしました（熱がないとき）'}`); continue; } }
       if (z.id === 'pneu' && VF_MELOX.includes(g.n)) { out.splice(q, 1); if (!fever) msgs.push(`メタカムが${st(g.n)}ので、抗生剤だけで治療します`); continue; }
       if (z.id === 'pneu' && (F.pat || 0) === 4) { out[q] = { t: 'note', full: true, text: `🩺 ${E0(g.n)}が${st(g.n)}ので、⑤は使えません。④（エクセネル・バイトリル）をまだ使っていなければ④を、使っていれば獣医さんに相談してください。` }; continue; }
       const a = alt(g.n); if (a) { out[q] = Object.assign({}, g, { n: a }, a === 'ビタミンイー注' ? { q: z.id === 'hakkin' ? 4 : 2 } : {}); msgs.push(`${E0(g.n)}が${st(g.n)}ので、${E0(a)}にしました${a === 'ビタミンイー注' ? '（セレンが入っていないので、イーエスイーと同じではありません）' : ''}`); continue; }
@@ -15138,12 +15138,12 @@ function _vfGroups(z, F, raw) {
     for (let q = out.length - 1; q >= 0; q--) if (out[q].t === 'opt' && /メロキシカム|メタカム/.test(out[q].n)) out.splice(q, 1);
     if (!hidG('メロキシカム2%注射液') || !hidG('メタカム2%注射液')) out.push({ t: 'opt', n: hidG('メロキシカム2%注射液') ? 'メタカム2%注射液' : 'メロキシカム2%注射液', on: true, l: '消炎鎮痛剤（選んだ抗生剤に消炎成分が入っていないので、はじめから入れています）', when: [['nonsaid', 'y']] });
   }
-  if (z.id === 'pneu' && !_vfSrcFarm(z) && !F.patUser && (F.pat || 0) <= 1) { const st = _vfPneuState(); if (st && st.noPh && (F.pat || 0) === 0) { const k = out.findIndex(g => g.t === 'one' && /ニューフロール/.test(g.n)); if (k >= 0) out.splice(k, 1, { t: 'note', full: true, text: '🩺 ' + st.why + '。' }); }
-    if (st && st.noTu) { const k = out.findIndex(g => g.t === 'pick' && g.k === 'sub'); if (k >= 0) { out.splice(k, 1, { t: 'note', full: true, text: '🩺 ' + st.why.split('ので')[0] + 'ので、一緒に使う抗生剤（ドラクシン・ドラクシンKP・チルモベット）は今回は使いません。' }); for (let q = out.length - 1; q >= 0; q--) if (out[q].when && out[q].when.some(w => w[0] === 'sub')) out.splice(q, 1); } } }
+  if (z.id === 'pneu' && !_vfSrcFarm(z) && !F.patUser && (F.pat || 0) <= 1) { const st = _vfPneuState(); if (st && st.noPh && (F.pat || 0) === 0) { const k = out.findIndex(g => g.t === 'one' && /ニューフロール/.test(g.n)); if (k >= 0) out.splice(k, 1, Object.assign({}, out[k], { t: 'opt', on: false, keep: true, l: '必要なら押して足せます' })); }   /* ★ 版0432：使わない薬も隠さず、✓なしで出す（前は消していたので、治療パターンが欠けて見え、足すこともできなかった） */
+    if (st && st.noTu) { const k = out.findIndex(g => g.t === 'pick' && g.k === 'sub'); if (k >= 0) out[k] = Object.assign({}, out[k], { off: true, def: null, l: '一緒に使う抗生剤：前の牛で効かなかったので✓なし。使うときはどれか1つ押してください' }); } }
   { const nd = _vfRecentNsaid(); if (nd) for (let q = out.length - 1; q >= 0; q--) if (out[q].t === 'opt' && /メロキシカム|メタカム/.test(out[q].n)) out.splice(q, 1, { t: 'note', text: `この牛には ${fmtDate(nd)} に消炎鎮痛剤を使っているので、メタカムは出していません（${VF_NSAID_DAYS}日あける）。`, when: out[q].when }); }
   { const w = _vfNoNsaidWhy(); if (w) { let said = false; for (let q = out.length - 1; q >= 0; q--) { const g = out[q];
       if (g.t === 'opt' && _vfTags(g.n).includes('nsaid')) { out.splice(q, 1, { t: 'note', full: true, text: `⛔ ${w}なので、${_vfDisp(g.n)}（消炎鎮痛剤）は使いません（腎臓に負担がかかるため）。` }); said = true; }
-      else if (g.t === 'pick') { const o = g.o.filter(n => !_vfTags(n).includes('nsaid')); if (o.length !== g.o.length) { said = true; if (o.length) out[q] = Object.assign({}, g, { o, def: 0 }); else out.splice(q, 1); } }
+      else if (g.t === 'pick') { const o = g.o.filter(n => !_vfTags(n).includes('nsaid')); if (o.length !== g.o.length) { said = true; if (o.length) out[q] = Object.assign({}, g, { o, def: g.off ? null : 0 }); else out.splice(q, 1); } }
       else if (g.t === 'note' && /消炎鎮痛剤は足しません/.test(g.text || '')) out.splice(q, 1); }
     if (said && !out.some(g => g.t === 'note' && /^⛔/.test(g.text || ''))) out.push({ t: 'note', full: true, text: `⛔ ${w}なので、消炎鎮痛剤の入った薬（ドラクシンKP・レスフロールなど）は外しています（腎臓に負担がかかるため）。` }); } }
   if (z.id === 'yobo' && !_vfSrcFarm(z) && _vfWho() === 'cow' && !out.some(g => g.t !== 'note')) out.push({ t: 'note', full: true, text: '親牛の予防の薬は、小原家畜診療所の決まりには入っていません。使った薬は「＋ ほかの薬を足す」から入れてください。' });   /* ★ 12/04 */
@@ -15259,11 +15259,11 @@ function _vfSimClash(i, v) {
 // ★ 2026/12/02：下痢の抗生剤（アンピシリン か OTC）は、子牛のようすからどちらをすすめるか出す
 // ★ 12/02：かぜの作戦。はじめはニューフロール＋ドラクシン/KP。14日以内にほかのかぜ牛がニューフロールで治っていたら、ロングタイプ（フロルガン／レスフロール）に
 const VF_PNEU_WIN = 14;
-const VF_PNEU_PLAN = '🩺 小原家畜診療所のかぜの作戦\n① はじめのかぜ牛：ニューフロール（3日）＋熱あり→ドラクシンKP／熱なし→ドラクシン（休薬を短くしたいならKP）。3日目の「効いた？」で、ニューフロールが効いたか確かめます。\n② 続けて出た（14日以内に、ほかのかぜ牛がニューフロールで治った）：熱なし→フロルガン＋ドラクシン＋メタカム／熱あり→レスフロール＋ドラクシン（どちらも1回）。熱ありで休薬を短くしたいならレスフロール＋KP（消炎鎮痛剤の重ね打ちになるので注意）。\nニューフロール＋ドラクシンが効かなかった：④（エクセネル・バイトリル）へ。それでも効かなければ⑤（ペニシリン＋カナマイシン）。\nニューフロールだけで効かなかった、またはドラクシンだけで治ったとき：①の中でニューフロールを外して、ドラクシンだけ（熱あり→KP／熱なし→ドラクシン＋メタカム）。ドラクシンも効かなければ④、次に⑤。\nドラクシンだけで効かなかった→ドラクシンは使わずニューフロールへ（ニューフロールが効いていればフロルガン＋メタカム。抗生剤がフロルフェニコールだけになるので、効く菌が多く長く続くフロルガンにします。熱を早く下げたいならレスフロールでも可。効かなければ④⑤）。\n③ マイコの症状がはっきりしているときは③。\nタブは記録から自動で選びます。押せば自分で変えられます。\n💊 ニューフロール・フロルガン・レスフロールは、中身の抗生剤はみんな同じ（フロルフェニコール）。ドラクシンとドラクシンKPも、中身の抗生剤は同じ（ツラスロマイシン）。';
+const VF_PNEU_PLAN = '🩺 小原家畜診療所のかぜの作戦\n① はじめのかぜ牛：ニューフロール（3日）＋熱あり→ドラクシンKP／熱なし→ドラクシン（休薬を短くしたいならKP）。3日目の「効いた？」で、ニューフロールが効いたか確かめます。\n② 続けて出た（14日以内に、ほかのかぜ牛がニューフロールで治った）：熱なし→フロルガン＋ドラクシン＋メタカム／熱あり→レスフロール＋ドラクシン（どちらも1回）。熱ありで休薬を短くしたいならレスフロール＋KP（消炎鎮痛剤の重ね打ちになるので注意）。\nニューフロール＋ドラクシンが効かなかった：④（エクセネル・バイトリル）へ。それでも効かなければ⑤（ペニシリン＋カナマイシン）。\nニューフロールだけで効かなかった、またはドラクシンだけで治ったとき：①の中でニューフロールを外して、ドラクシンだけ（熱あり→KP／熱なし→ドラクシン＋メタカム）。ドラクシンも効かなければ④、次に⑤。\nドラクシンだけで効かなかった→ドラクシンは使わずニューフロールへ（ニューフロールが効いていればフロルガン＋メタカム。抗生剤がフロルフェニコールだけになるので、効く菌が多く長く続くフロルガンにします。熱を早く下げたいならレスフロールでも可。効かなければ④⑤）。\n③ マイコの症状がはっきりしているときは③。\nタブと最初の✓は、前のかぜ牛の結果から自動で選びます。使わない薬も✓なしで出しているので、押せば足せます。\n💊 ニューフロール・フロルガン・レスフロールは、中身の抗生剤はみんな同じ（フロルフェニコール）。ドラクシンとドラクシンKPも、中身の抗生剤は同じ（ツラスロマイシン）。';
 const VF_PNEU_WHY = '💡 なぜ組み合わせるの？ ニューフロールは毎日打つ薬で、3日でやめると効き目が切れます。ドラクシンは1回で約2週間効くので、そのあとの再発を防ぎます。また、ちがう仲間の抗生剤を2つ使うので、片方が効きにくい菌がいても、もう片方でカバーできます。';
 const VF_PNEU_GUIDE = '【レスフロールとドラクシンKPの使い分け】\nどちらも抗生剤＋消炎鎮痛剤が1本に入った、1回で済む熱ありのかぜの薬。ちがいは中の抗生剤と休薬。\n・レスフロール（フロルフェニコール・休薬45日）→ その農場でニューフロールが効いている牛に\n・ドラクシンKP（ツラスロマイシン・休薬24日）→ 出荷が近い牛、マイコプラズマも気になる牛に\n【ドラクシンKPとドラクシンの使い分け】中の抗生剤は同じ\n・熱がある・元気がない → ドラクシンKP（熱が早く下がる・休薬24日）\n・熱がない → ドラクシン（休薬を短くしたいならKP）\n・低体温 → ドラクシン（熱を下げる成分を入れない）\n・レスフロールと一緒 → ドラクシン（休薬を短くしたいならKP。レスフロールとKPは一緒に使ってよい）\n・脱水がひどい・腎臓が心配 → ドラクシン（水分を先に）';
 function _vfSubPick(G, g, S) {   // ★ 12/02：一緒に使う抗生剤（ドラクシンKP／ドラクシン）を、牛のようすと主な抗生剤から選ぶ
-  if (!g || g.k !== 'sub') return null; const jKP = g.o.indexOf('ドラクシンKP'), jD = g.o.indexOf('ドラクシン'); if (jKP < 0 || jD < 0) return null;
+  if (!g || g.k !== 'sub' || g.off) return null; const jKP = g.o.indexOf('ドラクシンKP'), jD = g.o.indexOf('ドラクシン'); if (jKP < 0 || jD < 0) return null;
   const mi = G.findIndex(x => x.t === 'pair'), m = G[mi]; let mn = null;
   if (m && _vfWhen(G, m, S)) { let v = S[mi]; if (v == null) { const pk = _vfAbxPick(m); v = pk && pk.n === m.b ? 'b' : 'a'; } mn = v === 'x' ? null : v === 'b' ? m.b : m.a; }
   if (!mn) { const one = G.find(x => x.t === 'one' && /レスフロール|フロルガン/.test(x.n || '')); if (one) mn = one.n; }   /* ★ 12/04：ニューフロールの代わりに1回のロングタイプを使うとき */
@@ -15831,7 +15831,7 @@ function _vfChipsHTML() {
   const chip = (on, js, t) => `<button type="button" onclick="${js}" style="padding:9px 12px;border-radius:18px;font-size:14px;cursor:pointer;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? '#0d2a1a' : 'var(--bg3)'};color:${on ? 'var(--accent)' : 'var(--text)'};font-weight:${on ? 800 : 500};">${t}</button>`;
   const L = _vfDzList(), MAIN = ['pneu', 'geri'], main = L.filter(x => MAIN.includes(x.id)), rest = L.filter(x => !MAIN.includes(x.id));
   // ★ 2026/12/02：かぜ・肺炎と下痢は、ほかと同じ大きさで色だけ変えて目立たせる（農家さんの治療のほとんど）
-  const hi = x => { const on = F.dz === x.id; return `<button type="button" onclick="vfDz('${x.id}')" style="padding:9px 12px;border-radius:18px;font-size:14px;cursor:pointer;border:2px solid var(--accent);background:${on ? 'var(--accent)' : '#0d2a1a'};color:${on ? '#000' : 'var(--accent)'};font-weight:800;">${x.id === 'pneu' ? '🫁 ' : '💧 '}${E(x.label)}</button>`; };
+  const hi = x => { const on = F.dz === x.id; return `<button type="button" onclick="vfDz('${x.id}')" style="padding:9px 12px;border-radius:18px;font-size:14px;cursor:pointer;border:${on ? '2px solid var(--accent)' : '1px solid var(--border)'};background:${on ? '#0d2a1a' : 'var(--bg3)'};color:${on ? 'var(--accent)' : 'var(--text)'};font-weight:800;">${on ? '✓ ' : ''}${x.id === 'pneu' ? '🫁 ' : '💧 '}${E(x.label)}</button>`; };
   return `<div style="display:flex;flex-wrap:wrap;gap:6px;">${main.map(hi).join('')}${rest.map(x => chip(F.dz === x.id, `vfDz('${x.id}')`, E(x.label))).join('')}</div>`;
 }
 function _vfPatHTML() {
@@ -15932,6 +15932,17 @@ function _vfMedsTail(z) {
 }
 // ★ 版0377：何日か続ける薬を入れたとき、2日目からは記録しなおさなくてよいことを知らせる
 function _vfDaysHint() { const F = _vfF; if (!F || F.editId || !(F.items || []).some(x => x.drugId && +x.days > 1)) return ''; return `<div style="font-size:12px;color:var(--muted);border:1px dashed var(--border);border-radius:9px;padding:7px 10px;margin:6px 0 4px;line-height:1.5;">💉 何日か続ける薬は、この1回の記録だけで大丈夫です。2日目からは、その日に「💉 治療の続き」に出るので「同じ薬を打った」（飲み薬は「同じ薬を飲ませた」）を押してください。記録しなおすと二重になります。</div>`; }
+/* ★ 版0432：参考に、同じ病気の牛に前に何を使ってどうなったかを出す（薬の✓は変えない） */
+function _vfPrevResHTML(z) {
+  const F = _vfF, E = _stEsc; if (!z || /^etc/.test(z.id) || F.vet || F.kubun === '予防的投与') return '';
+  const td = F.date || today(), M = _vfIdMap(), D = _vfData().drugs || {}, w = _vfWho(), cid = String(F.cow || '').split(/\s/)[0];
+  const kind = id => cows.some(c => c.id === id) ? 'cow' : (typeof calves !== 'undefined' && calves.some(c => c.earTagId === id)) ? 'calf' : '';
+  const res = t => t.outcome === 'cured' ? '治った' : t.outcome === 'changed' ? '効かず薬を変えた' : t.outcome ? '' : t.lastAns === 'worse' ? '悪くなった' : t.lastAns === 'still' ? 'まだ・様子見' : '';
+  const L = _vfTx().filter(({ t }) => { if (t.obs || t.vetVisit || t.preventive || t.extFarm || t.autoFromTask || t.autoFromBreeding || t.complaint !== z.what || t.date > td || diffDays(td, t.date) > 90 || !res(t) || !(t.drugs || []).some(g => D[g.drugId])) return false; const k = kind(M[String(t.cowId)] || String(t.cowId)); return !w || !k || k === w; })
+    .sort((a, b) => b.t.date.localeCompare(a.t.date) || String(b.id).localeCompare(String(a.id))).slice(0, 3);
+  if (!L.length) return '';
+  return `<div style="border:1px solid var(--border);border-radius:9px;padding:8px 10px;margin:4px 0 10px;font-size:12.5px;line-height:1.6;"><div style="font-weight:800;">📋 参考：前の${E(z.label)}の牛</div>${L.map(({ t }) => { const id = M[String(t.cowId)] || String(t.cowId); return `<div style="overflow-wrap:anywhere;">${fmtDateShort(t.date)} ${E(id)}${id === cid ? '（この牛）' : ''}：${E(t.drugs.filter(g => D[g.drugId]).map(g => D[g.drugId].name + (+g.days > 1 ? `（${g.days}日）` : '')).join('＋'))} → <b>${res(t)}</b></div>`; }).join('')}</div>`;
+}
 function _vfMedsHTML() {
   const F = _vfF, E = _stEsc, z = _vfClinic() && F.vtCode && _vtPresetList() ? null : VF_DZ.find(x => x.id === F.dz);
   if (z && F.dzEdit && !_vfRec()) return _vfEditRows(z) + _vfMedsTail(z);
@@ -15947,6 +15958,7 @@ function _vfMedsHTML() {
     h += `<div style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;">${b(on, 'farm', '🏠 ' + E(_vfFarmLabel()))}<span style="width:1px;background:var(--border);"></span>${b(!on, 'clinic', '🩺 小原家畜診療所の治療パターン')}</div>${z.alt ? '<div style="font-size:11px;color:var(--muted);margin:3px 0 8px;text-align:right;">★＝最初に開く方（☆を押すと変わります）</div>' : '<div style="margin-bottom:8px;"></div>'}`;
   } else if (!_mp && z && ((z.g || []).length || z.pats)) h += `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">🩺 小原家畜診療所の治療パターン</div>`;
   if (!_mp && z && F.kubun === '治療') { const ph = _vfPatHTML(); if (ph) h += `<div style="margin:-4px 0 10px;">${ph}</div>`; }   // ★ 12/02：①②のパターンは、どちらの薬を使うか選んだすぐ下に
+  if (!_vfVtList()) h += _vfPrevResHTML(z);
   if (!_rec && z && z.id === 'geri' && _vfCrSuspect()) h += `<details class="vf-exp" style="font-size:12px;color:var(--info);border:1px solid var(--info);border-radius:9px;padding:7px 10px;margin:4px 0 8px;"><summary style="cursor:pointer;font-weight:700;">💡 クリプトが疑われるときの粉薬（押すと開く）</summary><div style="margin-top:4px;line-height:1.6;color:var(--text);">クリプトには抗菌剤は注射しても飲ませても効きません。木酢と炭素末の混合剤（ネッカリッチ）10g・生菌剤（コラムでは宮入菌末）10g・ビオエンチ10gを練って（団子状にして）、1日3回飲ませると有効とされています。代用乳に混ぜるより、哺乳後に飲ませた方が効きます。多くは3日以内に便が良くなりますが、虚弱子牛では効きにくいです。<br>予防：代用乳2Lにネッカリッチ10g。<div style="font-size:10.5px;color:var(--muted);margin-top:3px;">${_stEsc('（出典：小岩政照「子牛のクリプトスポリジウム下痢症 ― 炭素末による予防が大切」Sire 小岩先生コラム第5回）')}</div></div></details>`;   // ★ 版0398
   if (!_rec && z && z.id === 'geri') { const G0 = _vfGroups(z, F), S0 = F.sel || {}; G0.forEach(g => { if (g.t === 'note' && g.top && _vfWhen(G0, g, S0)) h += `<div class="${/^(⛔|⚠)/.test(g.text || '') ? '' : 'vf-exp'}" style="font-size:12px;color:var(--warn);border:1px solid var(--warn);border-radius:9px;padding:8px 10px;margin:4px 0 8px;">${E(g.text)}</div>`; });   /* ★ 版0399：説明をたたむと、⛔・⚠ 以外の説明（🩺 小原家畜診療所より… など）はしまう */ h += _vfEcHTML(); if (G0.some(g => g.t === 'opt' && _vfIsPowder(g.n))) { const pw = _vfPowOn(); h += `<div onclick="vfPow()" style="display:flex;align-items:center;gap:8px;cursor:pointer;border:1px solid ${pw ? 'var(--accent)' : 'var(--border)'};border-radius:10px;padding:9px 10px;margin:4px 0 8px;background:${pw ? '#0d2a1a' : 'var(--bg3)'};"><span style="flex:0 0 22px;height:22px;border-radius:6px;border:2px solid ${pw ? 'var(--accent)' : 'var(--border)'};background:${pw ? 'var(--accent)' : 'transparent'};color:#000;font-weight:900;text-align:center;line-height:18px;">${pw ? '✓' : ''}</span><div><b style="font-size:14px;">粉薬（下痢止め・整腸剤）も使う</b><div class="vf-exp" style="font-size:11px;color:var(--muted);">ビオエンチ・ビスキノン末・ビーオースリー・ネッカリッチなど。押すと下に出ます</div></div></div>`; } }
   if (z && !_mp) {
@@ -15998,7 +16010,7 @@ function _vfMedsHTML() {
     };
     // ★ 12/02：薬を種類ごと（抗生剤・解熱鎮痛剤・電解質…）にまとめて、見出しを付けて出す
     const _later = [], _chunks = []; G.forEach((g, i) => { const st = h.length; _body(g, i); const part = h.slice(st); h = h.slice(0, st);
-      if (part && g.t === 'opt' && !g.ors && !g.mine && S[i] == null && itemIdx(i) == null && !/👍 おすすめ/.test(part) && !_vfHas(_vfDrugIdByName(g.n))) { window._vfBrLastCat = ''; _later.push(i); return; }   // ★ 版0418：この農場で使っていない、選ばれてもいない薬は「ほかの薬」へ
+      if (part && g.t === 'opt' && !g.ors && !g.mine && !g.keep && S[i] == null && itemIdx(i) == null && !/👍 おすすめ/.test(part) && !_vfHas(_vfDrugIdByName(g.n))) { window._vfBrLastCat = ''; _later.push(i); return; }   // ★ 版0418：この農場で使っていない、選ばれてもいない薬は「ほかの薬」へ
       if (part && g.t !== 'note') _shown++; if (part) _chunks.push({ c: _vfGCat(g), h: part }); });
     { const st = h.length; window._vfBrLastCat = ''; _later.forEach(i => _body(G[i], i)); _fh = h.slice(st); _fn = _later.length; _shown += _fn; h = h.slice(0, st); }
     h += _chunks.map(x => x.h).join('');   // ★ 12/02（後の指示を優先）：種類ごとにまとめず、もとの順に。種類はカードのタグで出す
@@ -43815,7 +43827,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120429';
+const APP_BUILD = '2026120432';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
