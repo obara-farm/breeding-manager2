@@ -20400,6 +20400,14 @@ function fixObaraDataOnce() {
     const k = calves.find(x => x.id === 'zs' + n && x.nationalId === n); if (!k || k._et447) return;
     k._et447 = 1; k._mt = Date.now(); ch = true; if (k.insemType === 'et' || k.donor) return;
     k.insemType = 'et'; k.donor = d; k.sire = sr; k.maternalSire = ''; k.maternalGrandSire = ''; if (!k.damId) k.damId = dam; if (dt && !k.insemDate) k.insemDate = dt; if (no && !k.embryoNo) k.embryoNo = no; });
+  /* ★ 版0450：在籍の一覧には母の番号がなく、取り込んだ牛の母が空だった。出生の登録の一覧（子の番号・母の番号）から入れる。母が空の牛だけ・1回だけ。
+     母は個体識別番号で探す（耳標が変わっても合う）。同じ番号が2つある廃用の牛（みれい＝しらたま）は、血統まで入っている r22 */
+  '1691139291:1521034840 1691139307:1357630407 1691139314:1546735739 1691139321:1546735821 1691139338:1653637766 1691139345:1426216914 1691139352:1616969903 1691139369:1607036935 1691139376:1361037377 1691139383:1392834495 1691139390:1374266986 1691139406:1558414783 1691139420:1509332739 1691139437:1653637605 1691139444:1340431134 1691139451:1521033140 1691139468:1391696636 1691139475:1575056409 1691139482:1374267112 1691139499:1421533603 1691139505:1391596516 1691139512:1368792484 1691139529:1546735685 1691139543:1653637872 1691139550:1645837082 1691139567:1645837129 1691139574:1539424688 1691139581:1575834922 1671539608:1587235137 1671539615:1587235137 1671539622:1687438407 1671539639:1587235519 1671539646:1477305995 1671539653:1687438421 1671539660:1356830938 1671539677:1575834700 1671539684:1653637612 1671539691:1675138197 1671539707:1675138074 1671539714:1434431316 1671539721:1587235397 1671539738:1630736628 1671539745:1687438308 1671539769:1501532281'.split(' ').forEach(p => {
+    const [n, m] = p.split(':'), k = calves.find(x => x.id === 'zs' + n && x.nationalId === n); if (!k || k._dm450) return;
+    if (k.damId) { return; }
+    const nd = c => String(c.nationalId || '').replace(/\D/g, ''), H = cows.filter(c => nd(c) === m).concat((retiredCows || []).filter(c => nd(c) === m)), w = H.find(c => c.id === 'r22') || H[0]; if (!w) return;
+    k.damId = w.id; k._dm450 = 1; k._mt = Date.now(); ch = true; });
+  { const k = calves.find(x => x.id === 'zs1691139222'); if (k && !k._dm450 && !k.damId && !k.damName) { k.damName = 'さゆり'; k._dm450 = 1; k._mt = Date.now(); ch = true; } }   // 母 16536-3780-3 はツールにいない牛。名前だけ出す
   /* ★ 版0448：さくや（3955-0）は備考に受精卵とあるが、正しくは 北美津久×さきか のAIの子（本人がらくちくで確認）。版0447でETにしてしまっていたら取り込んだ時の値に戻す。1回だけ */
   { const k = calves.find(x => x.id === 'zs1691139550' && x.nationalId === '1691139550');
     if (k && !k._ai448) { k._ai448 = 1; k._mt = Date.now(); ch = true; if (!k.damId) k.damId = 'r9';
@@ -35351,7 +35359,7 @@ function _calfCardHTML(calf) {   /* ★ 12/05：子牛のカード。🌱 育成
       const ageDays = calf.dob ? diffDays(todayStr, calf.dob) : null;
       const isOverdue = calf.status === 'active' && !calf.deathDate && ageDays !== null && ageDays >= 120;
       const isNear = calf.status === 'active' && !calf.deathDate && ageDays !== null && ageDays >= 100 && ageDays < 120;
-      const damName = cowDisplayName(calf.damId) || '';
+      const damName = damNameOf(calf.damId, calf);   // 版0450：廃用にした母も名前を出す
       const bc = breedColor[calf.breed] || {bg:'var(--bg3)',border:'var(--border)',color:'var(--muted)'};
       const statusBadge = calf.deathDate
         ? `<span style="background:#1a0808;border:1px solid var(--danger);color:#fca5a5;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;">💀 死亡 ${fmtDate(calf.deathDate)}${calf.deathMemo?' ('+calf.deathMemo+')':''}</span>`
@@ -35442,7 +35450,7 @@ function _calfCardHTML(calf) {   /* ★ 12/05：子牛のカード。🌱 育成
               ${calf.name ? `<span style="font-size:14px;font-weight:700;color:var(--text);">${calf.name}</span>` : ''}
               ${calf.earTagId ? `<span style="font-family:'JetBrains Mono',monospace;color:var(--accent);font-weight:700;">${calf.earTagId}</span>` : ''}
               ${calf.nationalId ? `<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);">${String(calf.nationalId).slice(-5).replace(/(\d{4})(\d)$/, '$1-$2')}</span>` : ''}
-              <span style="font-size:12px;color:var(--muted);">母: <strong style="color:var(--text);">${calf.damId}${damName?' '+damName:''}</strong>${(()=>{
+              <span style="font-size:12px;color:var(--muted);">母: <strong style="color:var(--text);">${calf.damId||''}${damName?' '+damName:''}</strong>${(()=>{
                 const dm = cows.find(c=>c.id===calf.damId);
                 if(!dm || (window.FARM_FEAT && FARM_FEAT.calfFlags)) return '';   // 長島さん：母の状態は子牛カードに出さない（母のカードで見る）
                 const lastAiEt = [...(dm.events||[])].sort((a,b)=>b.date.localeCompare(a.date)).find(e=>['ai_done','et_done'].includes(e.type)&&!e.donorAI);
@@ -44264,7 +44272,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120449';
+const APP_BUILD = '2026120450';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
