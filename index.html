@@ -20392,6 +20392,17 @@ async function fixCalvingToDob(recId, dob) {
 function fixObaraDataOnce() {
   if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara')) return false;
   let ch = false; const A = '1687438438', B = '1687438490', c = cows.find(x => x.id === 'r30');
+  /* ★ 版0447：在籍の一覧から入れた肥育の牛のうち、出生の登録の備考に受精卵と書いてある5頭（本人に確認）。一覧には受精卵かどうかが無く、全部AIで入っていた。
+     1回だけ直す（_et447）。あとで本人が直したら、そのまま */
+  [['1691139505', 'ののか', '光晴重', 'f100', '2024-08-25', '01L237R6-0012*24F17B1-B'], ['1691139475', 'ののか', '光晴重', '赤字', '', ''],
+   ['1691139444', 'ののか', '光晴重', 'y30', '2024-08-06', '01L237R6-0010*24F17B1-B'], ['1691139420', 'ののか', '光晴重', 'b62', '2024-08-01', '01L237R6-0002*24E12B1-A'], ['1691139406', 'ののか', '光晴重', 'f64', '2024-07-09', '01L237R6-0021*24F17B1-D']].forEach(([n, d, sr, dam, dt, no]) => {
+    const k = calves.find(x => x.id === 'zs' + n && x.nationalId === n); if (!k || k._et447) return;
+    k._et447 = 1; k._mt = Date.now(); ch = true; if (k.insemType === 'et' || k.donor) return;
+    k.insemType = 'et'; k.donor = d; k.sire = sr; k.maternalSire = ''; k.maternalGrandSire = ''; if (!k.damId) k.damId = dam; if (dt && !k.insemDate) k.insemDate = dt; if (no && !k.embryoNo) k.embryoNo = no; });
+  /* ★ 版0448：さくや（3955-0）は備考に受精卵とあるが、正しくは 北美津久×さきか のAIの子（本人がらくちくで確認）。版0447でETにしてしまっていたら取り込んだ時の値に戻す。1回だけ */
+  { const k = calves.find(x => x.id === 'zs1691139550' && x.nationalId === '1691139550');
+    if (k && !k._ai448) { k._ai448 = 1; k._mt = Date.now(); ch = true; if (!k.damId) k.damId = 'r9';
+      if (k._et447 && k.insemType === 'et' && k.donor === 'ひめみつ') { k.insemType = 'ai'; k.donor = ''; k.sire = '北美津久'; k.maternalSire = '幸紀雄'; k.maternalGrandSire = '華春福'; if (k.insemDate === '2024-10-10') k.insemDate = ''; } } }
   if (c && String(c.nationalId || '').replace(/\D/g, '') === A && cows.some(x => x.id === 'r23' && String(x.nationalId || '').replace(/\D/g, '') === A)) { c.nationalId = B; c._mt = Date.now(); ch = true; }
   if (c && String(c.nationalId || '') === B) insemBookRecords.forEach(r => { if (r && r.t === 'r30' && String(r.c || '').startsWith(A)) { r.c = B + String(r.c).slice(A.length); r._mt = Date.now(); ch = true; } });
   const k = calves.find(x => x.nationalId === '1725740023' && x.damId === 'r4' && x.dob === '2025-12-16'), r = k && calvingRecords.find(x => x.id === k.calvingRecordId);
@@ -44252,7 +44263,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120446';
+const APP_BUILD = '2026120448';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
