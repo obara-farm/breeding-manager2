@@ -11874,11 +11874,12 @@ function _calfAutoTags(c) {
   return t;
 }
 
-// 年齢の表記：1歳未満は「○か月」、それ以上は「○歳○か月」。子牛は生後1か月までは「○日」
+// 年齢の表記：親牛は1歳未満「○か月」、それ以上「○歳○か月」。子牛・育成・肥育（calf）は生後30日まで「○日」、そのあとは何歳になっても「○カ月」（版0449）
 function fmtAgeDays(days, calf) {
   if (days == null || isNaN(days) || days < 0) return '—';
   if (calf && days <= 30) return `${days}日`;
   const m = Math.floor(days / 30.4);
+  if (calf) return `${m}カ月`;
   if (m < 12) return `${m}か月`;
   const y = Math.floor(m / 12), r = m % 12;
   return r ? `${y}歳${r}か月` : `${y}歳`;
@@ -16393,7 +16394,7 @@ function _vfCowHead() {
   const a = F.cow ? _vfAnimal(F.cow) : null;
   if (a) {
     const isCow = cows.some(c => c.id === a.id), id = isCow ? a.id : a.earTagId, mo = a.dob ? Math.floor(diffDays(td, a.dob) / 30.44) : null;
-    const age = a.dob ? (mo < 1 ? `生後${diffDays(td, a.dob)}日` : mo < 24 ? `生後${mo}か月` : `${Math.floor(mo / 12)}歳`) : '';
+    const age = a.dob ? (mo < 1 ? `生後${diffDays(td, a.dob)}日` : !isCow ? `生後${mo}カ月` : mo < 24 ? `生後${mo}か月` : `${Math.floor(mo / 12)}歳`) : '';
     const sub = [isCow ? '親牛' : '子牛', a.breed, a.sex === 'male' || a.sex === '雄' || a.sex === 'オス' ? 'オス' : a.sex ? 'メス' : '', age].filter(Boolean).join('・');
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:12px;margin-bottom:6px;">
       <div style="flex:1;min-width:0;"><div style="font-size:22px;font-weight:900;" class="nui-mono">${E(id)} <span style="font-size:15px;color:var(--accent);">${E(isCow ? (cowDisplayName(a.id) || '') : (a.name || ''))}</span></div><div style="font-size:12px;color:var(--muted);">${E(sub)}</div></div>
@@ -34443,7 +34444,7 @@ function toggleCalfAgeUnit(el){
     const m = Math.floor(days / 30.4);
     const rem = days - Math.round(m * 30.4);
     // 0ヶ月でも「0ヶ月2日」と出して、タップで切り替わったことが分かるようにする
-    el.textContent = `${m}か月${rem}日`;
+    el.textContent = `${m}カ月${rem}日`;
     el.dataset.mode = 'm2';
   } else if (el.dataset.mode === 'm') {
     el.textContent = `${days}日`;
@@ -36323,7 +36324,7 @@ function showCalfStory(calfId) {
     </div>
     <div class="st-metrics">
       ${met(esc(stJa), '状態')}
-      ${met(days != null ? fmtAgeDays(days, false) : null, dead ? '死亡時の日齢' : '日齢・月齢')}
+      ${met(days != null ? fmtAgeDays(days, true) : null, dead ? '死亡時の日齢' : '日齢・月齢')}
       ${met(esc(sexJa), '性別')}
       ${met(esc(calf.breed || ''), '品種')}
       ${met(esc(calfLocation(calf) || ''), '今いる場所')}
@@ -44263,7 +44264,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120448';
+const APP_BUILD = '2026120449';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
