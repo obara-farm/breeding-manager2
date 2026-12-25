@@ -20402,12 +20402,26 @@ function fixObaraDataOnce() {
     k.insemType = 'et'; k.donor = d; k.sire = sr; k.maternalSire = ''; k.maternalGrandSire = ''; if (!k.damId) k.damId = dam; if (dt && !k.insemDate) k.insemDate = dt; if (no && !k.embryoNo) k.embryoNo = no; });
   /* ★ 版0450：在籍の一覧には母の番号がなく、取り込んだ牛の母が空だった。出生の登録の一覧（子の番号・母の番号）から入れる。母が空の牛だけ・1回だけ。
      母は個体識別番号で探す（耳標が変わっても合う）。同じ番号が2つある廃用の牛（みれい＝しらたま）は、血統まで入っている r22 */
-  '1691139291:1521034840 1691139307:1357630407 1691139314:1546735739 1691139321:1546735821 1691139338:1653637766 1691139345:1426216914 1691139352:1616969903 1691139369:1607036935 1691139376:1361037377 1691139383:1392834495 1691139390:1374266986 1691139406:1558414783 1691139420:1509332739 1691139437:1653637605 1691139444:1340431134 1691139451:1521033140 1691139468:1391696636 1691139475:1575056409 1691139482:1374267112 1691139499:1421533603 1691139505:1391596516 1691139512:1368792484 1691139529:1546735685 1691139543:1653637872 1691139550:1645837082 1691139567:1645837129 1691139574:1539424688 1691139581:1575834922 1671539608:1587235137 1671539615:1587235137 1671539622:1687438407 1671539639:1587235519 1671539646:1477305995 1671539653:1687438421 1671539660:1356830938 1671539677:1575834700 1671539684:1653637612 1671539691:1675138197 1671539707:1675138074 1671539714:1434431316 1671539721:1587235397 1671539738:1630736628 1671539745:1687438308 1671539769:1501532281'.split(' ').forEach(p => {
+  '1691139291:1521034840 1691139307:1357630407 1691139314:1546735739 1691139321:1546735821 1691139338:1653637766 1691139345:1426216914 1691139352:1616969903 1691139369:1607036935 1691139376:1361037377 1691139383:1392834495 1691139390:1374266986 1691139406:1558414783 1691139420:1509332739 1691139437:1653637605 1691139444:1340431134 1691139451:1521033140 1691139468:1391696636 1691139475:1575056409 1691139482:1374267112 1691139499:1421533603 1691139505:1391596516 1691139512:1368792484 1691139529:1546735685 1691139543:1653637872 1691139550:1645837082 1691139567:1645837129 1691139574:1539424688 1691139581:1575834922 1671539608:1587235137 1671539615:1587235137 1671539622:1687438407 1671539639:1587235519 1671539646:1477305995 1671539653:1687438421 1671539660:1356830938 1671539677:1575834700 1671539684:1653637612 1671539691:1675138197 1671539707:1675138074 1671539714:1434431316 1671539721:1587235397 1671539738:1630736628 1671539745:1687438308 1671539769:1501532281 1687438971:1575834922 1690939045:1575834700'.split(' ').forEach(p => {
     const [n, m] = p.split(':'), k = calves.find(x => x.id === 'zs' + n && x.nationalId === n); if (!k || k._dm450) return;
     if (k.damId) { return; }
     const nd = c => String(c.nationalId || '').replace(/\D/g, ''), H = cows.filter(c => nd(c) === m).concat((retiredCows || []).filter(c => nd(c) === m)), w = H.find(c => c.id === 'r22') || H[0]; if (!w) return;
     k.damId = w.id; k._dm450 = 1; k._mt = Date.now(); ch = true; });
-  { const k = calves.find(x => x.id === 'zs1691139222'); if (k && !k._dm450 && !k.damId && !k.damName) { k.damName = 'さゆり'; k._dm450 = 1; k._mt = Date.now(); ch = true; } }   // 母 16536-3780-3 はツールにいない牛。名前だけ出す
+/* ★ 版0451：母がツールにいない牛は、母の名前だけ出す（本人がらくちくで確認）。秀美津の母は「しらす」（版0450は授精簿の名前「さゆり」を入れていた） */
+  [['1691139222', 'しらす'], ['1680759622', 'みなつ'], ['1680759639', 'きりゆたか']].forEach(([n, nm]) => { const k = calves.find(x => x.id === 'zs' + n && x.nationalId === n);
+    if (!k || k._dm451) return; k._dm451 = 1; k._mt = Date.now(); ch = true; if (!k.damId && (!k.damName || k.damName === 'さゆり')) k.damName = nm; });
+  /* ★ 版0451：3977-6 の母は b50 もみじの子、父は光晴重（本人がらくちくで確認）。b75 みちるの子になっていて、授精日も生まれたあとの日付だった。b75 のお産の記録とのつながりも外す。1回だけ */
+  { const k = calves.find(x => x.nationalId === '1671539776' && x.damId === 'b75' && x.dob === '2025-10-21'), w = k && cows.find(x => x.id === 'b50' && String(x.nationalId || '').replace(/\D/g, '') === '1355231668');
+    if (w && !k._dm451) { k._dm451 = 1; k._mt = Date.now(); ch = true; k.damId = 'b50'; if (k.sire === '弦球') k.sire = '光晴重'; k.maternalSire = w.sire || ''; k.maternalGrandSire = w.maternalSire || ''; if (k.insemDate === '2026-01-08') k.insemDate = ''; if (k.calvingRecordId === '0j5gwjqyx41') k.calvingRecordId = ''; } }
+  /* ★ 版0452：2025年のお産を、らくちくのとおりに直す（本人に確認）。b75 みちるは 2025/11/5 雌、b50 もみじの子は 2025/10/21 雄（8産目・子は 3977-6）。産次は変えない。1回だけ */
+  { const r = calvingRecords.find(x => x.id === '0j5gwjqyx41'), w = cows.find(x => x.id === 'b75'), m = cows.find(x => x.id === 'b50'), k = calves.find(x => x.nationalId === '1671539776' && x.damId === 'b50' && x.dob === '2025-10-21'), NID = 'cr452b50';
+    if (r && w && m && k && r.cowId === 'b75' && r.date === '2025-10-21' && !calves.some(x => x.calvingRecordId === r.id)) {
+      const sz = { sizeScore: r.sizeScore, size: r.size, weight: r.weight }; ch = true;
+      if (alignCalvingToDob(r.id, '2025-11-05')) { r.sex = 'heifer'; r.sire = '鶴光重'; delete r.sizeScore; r.size = ''; r.weight = ''; (w.events || []).forEach(e => { if (e.type === 'calving' && e.date === '2025-11-05') e.memo = '父:鶴光重'; }); }
+      if (!calvingRecords.some(x => x.cowId === 'b50' && x.date === '2025-10-21')) calvingRecords.push({ id: NID, cowId: 'b50', date: '2025-10-21', sire: k.sire || '', ...sz, birthTiming: '', coat: 'brown', sex: 'bull', memo: '', twin: false, _mt: Date.now() });
+      m.events = m.events || []; if (!m.events.some(e => e.type === 'calving' && e.date === '2025-10-21')) { m.events.push({ type: 'calving', date: '2025-10-21', memo: '父:' + (k.sire || '') }); m.events.sort((a, b) => String(a.date).localeCompare(String(b.date))); m._mt = Date.now(); }
+      if (!k.calvingRecordId) { k.calvingRecordId = (calvingRecords.find(x => x.cowId === 'b50' && x.date === '2025-10-21') || {}).id || ''; k._mt = Date.now(); } } }
+  /*OBARA-ONLY*/ ['1680759622', '1680759639'].forEach(n => { const k = calves.find(x => x.id === 'zs' + n && x.nationalId === n); if (!k || k._in452) return; k._in452 = 1; k._mt = Date.now(); ch = true; if (!k.introDate) { k.introDate = '2026-01-14'; k.introFrom = '坂東 昇一'; } });   /*OBARA-ONLY-END*/
   /* ★ 版0448：さくや（3955-0）は備考に受精卵とあるが、正しくは 北美津久×さきか のAIの子（本人がらくちくで確認）。版0447でETにしてしまっていたら取り込んだ時の値に戻す。1回だけ */
   { const k = calves.find(x => x.id === 'zs1691139550' && x.nationalId === '1691139550');
     if (k && !k._ai448) { k._ai448 = 1; k._mt = Date.now(); ch = true; if (!k.damId) k.damId = 'r9';
@@ -36232,7 +36246,7 @@ function showCalfStory(calfId) {
   // 誕生
   const cr = (typeof calvingRecords !== 'undefined' ? calvingRecords : []).find(r => r.id === calf.calvingRecordId) || (typeof calvingRecords !== 'undefined' ? calvingRecords : []).find(r => r.cowId === calf.damId && r.date === calf.dob);
   const kv = [];
-  if (calf.damId) kv.push([`${calf.damId} ${cowDisplayName(calf.damId) || ''}`, '母']);
+  if (calf.damId) kv.push([`${calf.damId} ${damNameOf(calf.damId, calf)}`, '母']); else if (calf.damName) kv.push([calf.damName, '母']);
   if (calf.sire) kv.push([calf.sire, '父']);
   if (isEt && calf.donor) kv.push([calf.donor, 'ドナー（遺伝上の母）']);
   if (calf.embryoNo) kv.push([calf.embryoNo, '胚番号']);
@@ -36240,6 +36254,7 @@ function showCalfStory(calfId) {
   if (calf.weight || calf.size) kv.push([String(calf.weight || calf.size), '体格（1小〜5大）']);
   const desc = [cr && cr.birthTiming ? '分娩：' + cr.birthTiming : '', calf.insemDate ? `${isEt ? 'ET' : 'AI'} ${fmtDate(calf.insemDate)}` : '', cr && cr.twin ? '双子' : ''].filter(Boolean).join('・');
   if (calf.dob) items.push({ date: calf.dob, by: (cr && cr.by) || calf.by, color: '#a855f7', title: '🍼 誕生', desc, kv, memo: calf.memo || (cr && cr.memo) || '', acts: [] });
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(calf.introDate || ''))) items.push({ date: calf.introDate, color: '#38bdf8', title: '🛒 導入', desc: calf.introFrom ? calf.introFrom + ' から' : '', kv: [], memo: '', acts: [] });   // ★ 版0452：よその農場から引き取った牛
   // 治療（獣医の在庫アプリの記録）
   if (typeof _vetData === 'undefined' || !_vetData) { try { startVetSync(); } catch (e) {} }
   else { window._lastCalfStoryId = calf.id; const VL = vetTreatmentsForCalf(calf), DU = _vetDupIds(VL); VL.forEach(t => { const it = vetStoryItem(t, DU.has(t.id) ? 'calf' : ''); if (it) items.push(it); }); }
@@ -44272,7 +44287,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120450';
+const APP_BUILD = '2026120452';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
