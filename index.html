@@ -5126,6 +5126,7 @@ function initApp() {
   try { if (fixEtCalfMaternal()) save(); } catch (e) { console.error('etMaternal', e); }   // ★ 12/19：ETの子の母の父をドナーの系統に直す   // ★ 12/18：開いたときに子牛の予定（ワクチン・イーエスイーなど）を作る
   try { if (addMissingBookRowsOnce()) save(); } catch (e) { console.error('bookRows', e); }
   try { if (cleanZeroDates()) save(); } catch (e) { console.error('zeroDates', e); }   // ★ 版0487
+  try { if (fixCalfIdsOnce()) save(); } catch (e) { console.error('fixIds', e); }
   try { if (fixB73CalvingOnce()) save(); } catch (e) { console.error('fixB73', e); }
   try { if (fixB73InsemOnce()) save(); if (healCalfInsem()) save(); } catch (e) { console.error('calfInsem', e); }   // ★ 版0494
   try { if (fillLastCalvingOnce()) save(); } catch (e) { console.error('fillCalv', e); }
@@ -8275,11 +8276,22 @@ function fillLastCalvingOnce() {
   });
   return n;
 }
+/* ★ 版0497：小原農場：在籍一覧（2026/12/24）と番号だけがちがう子牛11頭の個体識別番号を直す（1回だけ）。
+   耳標・母・生年月日・性別が一覧と合い、番号がまちがいの値のままのときだけ。ほかの牛がもうその番号を持っていれば触らない */
+function fixCalfIdsOnce() {
+  if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara') || (farmTargets && farmTargets._ids497)) return 0; let n = 0;
+  [['25-c59', 'b73', '1725739875', '1671539844'], ['25-c60', 'b42', '1725739851', '1671539851'], ['25-c61', 'r26', '1725739868', '1671539868'], ['26-c1', 'r20', '1725740047', '1725240047'],
+   ['26-c22', 'f64', '1725740252', '1725240252'], ['26-c23', 'f64', '1725740269', '1725240269'], ['26-c33', 'r40', '1725440363', '1725740363'], ['26-c34', 'f73', '1725440370', '1725740370'],
+   ['26-c35', 'r38', '1725440381', '1725740387'], ['26-c36', 'b51', '1725440394', '1725740394'], ['26-c37', 'b33', '1725440400', '1725740400']].forEach(([tag, dam, bad, good]) => {
+    const nd = x => String((x && x.nationalId) || '').replace(/\D/g, ''); if ([...cows, ...calves, ...(retiredCows || [])].some(x => nd(x) === good)) return;
+    const k = calves.find(x => x.earTagId === tag && x.damId === dam && nd(x) === bad); if (!k) return; k.nationalId = good; k._mt = Date.now(); n++; });
+  farmTargets._ids497 = 1; if (n) console.log('個体識別番号を直しました', n); return 1;
+}
 /* ★ 版0492：小原農場：b73 はれみの2025年の分娩日は11/10が正しい（本人確認）。11/13になっている子牛25-c59の生年月日と最終分娩日だけを直す（1回だけ。11/13以外の値なら変えない） */
 function fixB73CalvingOnce() {
   if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara')) return 0;
   const c = cows.find(x => x.id === 'b73' && x.nationalId === '1392834464'); if (!c || c._cd492) return 0;
-  const k = calves.find(x => x.damId === 'b73' && x.nationalId === '1725739875');
+  const k = calves.find(x => x.damId === 'b73' && ['1725739875', '1671539844'].includes(String(x.nationalId || '')) && x.dob === '2025-11-13');   // 番号を先に直してあっても見つける（版0497）
   c._cd492 = 1; c._mt = Date.now();
   if (c.calvingDate === '2025-11-13') c.calvingDate = '2025-11-10';
   if (k && k.dob === '2025-11-13') { k.dob = '2025-11-10'; k._mt = Date.now(); }
@@ -30491,6 +30503,7 @@ function saveCollection() {
   } catch (e) { console.error('ofFresh', e); }
   // 新鮮胚の処理
   freshEmbryos.forEach((fe, i) => {
+    const embryoNo = fe.embryoNo || `${lot||date}-${i+1}`;   // ★ 版0497：下の「翌日」「凍結」で使うのに、決めていなかった
     if (fe.recipientId) {
       // 当日移植：受卵牛にET記録（新鮮胚は常に当日移植）
       const freshNo = fe.embryoNo || `${lot||date}-${i+1}`;
@@ -31472,9 +31485,7 @@ async function printSelectedEtCertsOtherFarm() {
   _etCertPendingRecords = Array.from(checks).map(c => {
     const src = c.dataset.src, idx = parseInt(c.dataset.idx);
     if (src === 'dynamic') return insemBookRecords[idx];
-    const base = INSEM_BOOK_DATA[idx]; if (!base) return null;
-    const edit = insemBookEdits[src + '_' + idx] || {};
-    return { ...base, n: edit.n||base.n, q: edit.q||base.q, m: edit.m||base.m, d: edit.d||base.d, op: edit.op||base.op||'' };
+    return _certRow(src, idx);
   }).filter(Boolean).sort((a,b) => (a.d||'').localeCompare(b.d||''));
   // ピッカーの農家リストを作る
   const sel = document.getElementById('ofpick-farm');
@@ -32027,13 +32038,7 @@ function printSelectedEtCerts() {
     let r;
     if (src === 'dynamic') {
       r = insemBookRecords[idx];
-    } else {
-      const base = INSEM_BOOK_DATA[idx];
-      if (!base) return null;
-      const ekey = src + '_' + idx;
-      const edit = insemBookEdits[ekey] || {};
-      r = { ...base, n: edit.n||base.n, q: edit.q||base.q, m: edit.m||base.m, d: edit.d||base.d, op: edit.op||base.op||'' };
-    }
+    } else r = _certRow(src, idx);   // ★ 版0499：直した内容を必ず反映
     return r;
   }).filter(Boolean).sort((a,b) => (a.d||'').localeCompare(b.d||''));
 
@@ -32134,6 +32139,7 @@ function toggleExtVetInput(){
 let _lastCertRecords = null;
 function openEtCertPreview(records) {
   if (!_certOK('et')) return;
+  if (!_etGate(records, () => openEtCertPreview(records))) return;   // ★ 版0499
   window._certPageAfter = null;
   var modal = document.getElementById('modal-cert-preview');
   if (!modal) return;
@@ -32857,7 +32863,7 @@ function buildEtCertHTML(r, certNo) {
   var edRef = null;
   if(invRef) {
     if(embryoNo) edRef = (invRef.embryoDetails||[]).find(function(ed){return ed.no===embryoNo;});
-    if(!edRef) edRef = (invRef.embryoDetails||[])[lotSeq] || (invRef.embryoDetails||[])[0] || null;
+    if(!edRef && !embryoNo) edRef = (invRef.embryoDetails||[])[lotSeq] || ((invRef.embryoDetails||[]).length===1 ? invRef.embryoDetails[0] : null);   // ★ 版0499：番号が見つからないとき、ほかの胚の番号・ランクを入れない
   }
   var embryoNoForCert = embryoNo || (edRef ? edRef.no : '');
   var embryoCertStr = ''; // embryoType確定後に生成
@@ -32868,7 +32874,7 @@ function buildEtCertHTML(r, certNo) {
   var sireRegNo =si?(si.regNo||''):'';
   var sireBreed =si?(si.breed==='褐毛'?'褐毛和種':si.breed==='黒毛'?'黒毛和種':(si.breed||'')):'';
 
-  var dc=cows.find(function(c){return c.name===donorName;});
+  var dc=cows.find(function(c){return c.name===donorName;})||(retiredCows||[]).find(function(c){return donorName&&c.name===donorName;});
   var donorNatId =dc?String(dc.nationalId||'').replace(/\D/g,''):'';
   var donorRegOrg=dc?(dc.regOrg||''):'';
   var donorRegNo =dc?(dc.regNo||''):'';
@@ -32922,7 +32928,7 @@ function buildEtCertHTML(r, certNo) {
     }
     if(!edTarget && invRef) {
       // lotSeqで正しい胚を取得
-      edTarget = (invRef.embryoDetails||[])[lotSeq] || (invRef.embryoDetails||[])[0] || null;
+      edTarget = embryoNo2 ? null : ((invRef.embryoDetails||[])[lotSeq] || ((invRef.embryoDetails||[]).length===1 ? invRef.embryoDetails[0] : null));   // ★ 版0499
     }
     if(edTarget) {
       if(!stage) stage=edTarget.stage||'';
@@ -32946,7 +32952,12 @@ function buildEtCertHTML(r, certNo) {
            (c.freshEmbryos||[]).some(function(e){return e.embryoNo===embryoNo2;});
   });
   if(!cr && lotKey) cr=collectionRecordsNew.find(function(c){return c.lot===lotKey;});
-  if(!cr && dc) cr=collectionRecordsNew.find(function(c){return c.donorId===dc.id;});
+  // ★ 版0499：ここで「同じドナーのいちばん初めの採卵」を使っていたのをやめた（別の採卵の日付・精液番号が証明書に出るため）。見つからなければ空のまま出す
+  // ドナーは、同じ名前の牛がいても採卵記録の牛を使う（名前だけで探すと別の牛の番号が出ることがある）
+  if(cr && cr.donorId){
+    var dcR=cows.find(function(c){return c.id===cr.donorId;})||(retiredCows||[]).find(function(c){return c.id===cr.donorId;});
+    if(dcR){ dc=dcR; if(!donorName) donorName=dcR.name||''; donorNatId=String(dcR.nationalId||'').replace(/\D/g,''); donorRegOrg=dcR.regOrg||regOrgByBreed(dcR.breed); donorRegNo=dcR.regNo||''; donorBreed=dcR.breed==='褐毛'?'褐毛和種':dcR.breed==='黒毛'?'黒毛和種':(dcR.breed||''); }
+  }
   if(cr){
     collectDate=fmtDateJP(cr.date);
     if(cr.aiDates&&cr.aiDates.length>0){
@@ -32970,6 +32981,7 @@ function buildEtCertHTML(r, certNo) {
     }
   }
 
+  window._etFacts={donor:donorName,sire:sireName,embryo:embryoNoForCert||(isLotFormat?r.s:''),cr:cr,collect:collectDate,ai:aiDate,semenNo:semenCertNoFromCol,stage:stage,rank:rank,type:embryoType,donorNid:donorNatId,recName:cowName,recNid:nationalId,recDob:dob};   // ★ 版0499：印刷前の確認で、実際に出る中身を見る
   var etDateStr=fmtDateJP(r.d);
   if (window._etCertMoveDate) { etDateStr = fmtDateJP(window._etCertMoveDate); window._etCertMoveDate=''; }
 
@@ -33200,9 +33212,138 @@ function toggleAllInsemCheck() {
 /* ★ 版0496：証明書を印刷して「はい」を押したとき、出した中身（授精日・父・番号）を控えとして残す。あとで授精簿が変わっても、何を書いて出したかが分かる。
    前は「発行済み」の日付だけで、中身は残っていなかった */
 function _certSnap(src, idx) {
+  const r = _certRow(src, idx); if (!r) return null;
+  return { t: r.t || '', d: r.d || '', s: r.s || '', n: r.n || '', q: r.q || '' };
+}
+/* ★ 版0498：証明書に出す授精簿の1行。授精簿で直した内容（日付・父・番号）を必ず反映する。前は、昔の行の父を直しても、証明書には直す前の父が出た */
+function _certRow(src, idx) {
   const r0 = src === 'dynamic' ? insemBookRecords[idx] : INSEM_BOOK_DATA[idx]; if (!r0) return null;
-  const e = src === 'dynamic' ? {} : (insemBookEdits[src + '_' + idx] || {});   // 印刷に使う中身と同じ
-  return { t: r0.t || '', d: e.d || r0.d || '', s: r0.s || '', n: e.n || r0.n || '', q: e.q || r0.q || '' };
+  const e = insemBookEdits[src + '_' + idx] || {}; if (e._deleted) return null; const v = (a, b) => (a !== undefined && a !== null && a !== '') ? a : b;
+  if (src === 'dynamic') return { ...r0, n: v(r0.n, e.n), q: v(r0.q, e.q) };
+  return { ...r0, t: v(e.t, r0.t), s: v(e.s, r0.s), n: v(e.n, r0.n), q: v(e.q, r0.q), m: v(e.m, r0.m), d: v(e.d, r0.d), op: v(e.op, r0.op) || '', insemType: v(e.insemType, r0.insemType), pregResult: v(e.pregResult, r0.pregResult) };
+}
+/* ★ 版0498：授精証明書を印刷する前の確認。どこから印刷しても通る。あぶない行があれば理由を出し、「OK」を押さないと印刷の画面を開かない */
+function _certProblems(list) {
+  const out = [], nm = x => String(x || '').replace(/[\s♂]/g, ''), onDay = typeof aiCertOnInsem === 'function' && aiCertOnInsem();
+  list.forEach(({ src, idx }) => {
+    const r = _certRow(src, idx); if (!r) { out.push('選んだ行が授精簿に見つかりません'); return; }
+    const isEt = r.insemType === 'et' || String(r.s || '').includes('×') || String(r.m || '').startsWith('胚番号:'), P = [];
+    const c = cows.find(x => x.id === r.t) || (retiredCows || []).find(x => x.id === r.t), F = d => _fmtR(d);
+    const don = r.donorAI || (src === 'static' && typeof staticDonorAIFlags !== 'undefined' && staticDonorAIFlags['static_' + idx]);
+    if (!isEt && !don && c) {
+      const B = _bookOf(c.id), same = [...new Set(B.filter(x => x.d === r.d && !x.donorAI).map(x => nm(x.s)).filter(Boolean))];
+      if (same.length > 1) P.push(`同じ日に父のちがう授精があります（${same.join('・')}）`);
+      const K = calves.filter(k => k.damId === c.id && k.dob && diffDays(k.dob, r.d) >= 230 && diffDays(k.dob, r.d) <= 320);
+      K.forEach(k => {
+        const n = diffDays(k.dob, r.d), tag = k.earTagId || F(k.dob) + '生まれの子', b = k._insLock ? { date: k.insemDate } : insemForBirth(c, k.dob, k.insemType || 'ai');
+        if (b && b.date && Math.abs(diffDays(b.date, r.d)) > 2) P.push(`${tag} のもとになった授精は、${F(b.date)}${b.sire ? ' ' + b.sire : ''} の方です（この行は${F(r.d)}）`);
+        else {
+          if (k.insemDate && Math.abs(diffDays(k.insemDate, r.d)) > 2) P.push(`${tag} の授精日は ${F(k.insemDate)} になっています`);
+          if (k.sire && r.s && nm(k.sire) !== nm(r.s)) P.push(`${tag} の父は「${k.sire}」、授精簿は「${r.s}」です`);
+          if (Math.abs(n - 285) > 15) P.push(`${tag} はお産まで${n}日です（ふつうは285日前後）`);
+          const t = calfInsemDoubt(k); if (t) P.push(t);
+        }
+      });
+      if (!K.length && !onDay && r.pregResult === 'negative') P.push('妊鑑が「陰性」の授精です');
+    }
+    if (isEt) {   // 移植で生まれた子：ドナーの授精の証明書になる
+      const col = (collectionRecordsNew || []).find(x => x.lot === String(r.s || '').replace(/-\d+$/, ''));
+      if (!col || !(col.aiDates || []).length) P.push('この胚の採卵記録（ドナーの授精）が見つからないので、授精証明書は出せません');
+      else { const dn = cows.find(x => x.id === col.donorId) || (retiredCows || []).find(x => x.id === col.donorId); if (!dn) P.push('ドナーの牛が見つからないので、授精証明書は出せません');
+        _donorAiProblems(col).forEach(x => P.push(x)); }
+    }
+    if (!isEt && /^\d+$/.test(String(r.q || '').trim())) { const u = _certNoUsed(String(r.q).trim(), r.t, r.d); if (u) P.push(`No.${String(r.q).trim()} は、ほかの授精にも使われています（${u}）`); }
+    if (!isEt && !String(r.n || '').trim()) P.push('精液証明書番号（証明書No）が空です');
+    if (!isEt && (!String(r.q || '').trim() || String(r.q).trim() === '-')) P.push('No. が空です');
+    if (P.length) out.push(`■ ${r.t || ''} ${(c && c.name) || ''}　${F(r.d)} ${r.s || ''}\n${[...new Set(P)].map(x => '・' + x).join('\n')}`);
+  });
+  return out;
+}
+// 同じ授精証明書の番号を使っている、ほかの授精（術者がちがう行・ドナーの連注は数えない）
+function _certNoUsed(q, t, d, extId) {
+  const L = []; const add = (r, k, E) => { const e = (E && insemBookEdits[k]) || {}; if (e._deleted) return; const x = { ...r, ...e }; if (String(x.q || '').trim() !== q || String(x.op || '').replace(/在庫反映.*$/, '').trim()) return; if (x.t === t && x.d === d) return; if (!x.d || (d && Math.abs(diffDays(x.d, d)) > 500)) return; L.push(`${x.t} ${_fmtR(x.d)}`); };
+  INSEM_BOOK_DATA.forEach((r, i) => add(r, 'static_' + i, true)); insemBookRecords.forEach((r, i) => add(r, 'dynamic_' + i, true));
+  try { _extAI().forEach(r => { if (r.id !== extId && String(r.q || '').trim() === q && !r.op && !(d && r.date && Math.abs(diffDays(r.date, d)) > 500)) L.push(`${r.farm} ${r.name || r.nid} ${_fmtR(r.date)}`); }); } catch (e) {}
+  return [...new Set(L)].slice(0, 3).join('、');
+}
+// 採卵記録と、ドナーの授精が合っているか
+function _donorAiProblems(col) {
+  const P = [], nm = x => String(x || '').replace(/[\s♂]/g, ''), B = _bookOfAll(col.donorId);
+  (col.aiDates || []).forEach(ai => {
+    const rs = B.filter(x => x.d === ai.date), g = diffDays(col.date, ai.date);
+    if (g < 5 || g > 10) P.push(`ドナーの授精 ${_fmtR(ai.date)} が、採卵（${_fmtR(col.date)}）の${g}日前です（ふつうは7日前後）`);
+    if (!rs.length) P.push(`ドナーの授精 ${_fmtR(ai.date)} が授精簿にありません`);
+    const bad = rs.filter(x => col.sire && x.s && nm(x.s) !== nm(col.sire)); if (bad.length) P.push(`ドナーの授精 ${_fmtR(ai.date)} の父は「${bad[0].s}」、採卵記録は「${col.sire}」です`);
+    if (rs.some(x => !String(x.n || '').trim())) P.push(`ドナーの授精 ${_fmtR(ai.date)} の精液証明書番号が空です`);
+  });
+  return [...new Set(P)];
+}
+function _bookOfAll(id) { return _bookOf(id); }
+/* ★ 版0499：移植証明書を印刷する前の確認。実際に紙に出る中身（_etFacts）を作って確かめる */
+function _etProblems(recs) {
+  const out = [], nm = x => String(x || '').replace(/[\s♂]/g, ''), onDay = typeof etCertOnEt === 'function' && etCertOnEt(), O = window._etCertRecipient || null;
+  (recs || []).forEach(r => {
+    if (!r) return; window._etFacts = null; const mv = window._etCertMoveDate;   // 中身を作ると移植日の指定が消えるので、あとで戻す
+    try { buildEtCertHTML(r, 0); } catch (e) { out.push('移植証明書の中身を作れませんでした'); return; } finally { window._etCertMoveDate = mv; }
+    const F = window._etFacts || {}, P = [], cr = F.cr, d = mv || r.d || '';
+    const blank = [[F.donor, 'ドナー'], [F.sire, '種雄牛'], [F.embryo, '胚番号'], [d, '移植日'], [F.recNid, '受卵牛の個体識別番号'], [F.recDob, '受卵牛の生年月日'], [F.donorNid, 'ドナーの個体識別番号'], [F.collect, '採卵日'], [F.ai, 'ドナーの授精日'], [F.semenNo, '精液証明書番号'], [F.stage, 'ステージ'], [F.rank, 'ランク']].filter(x => !String(x[0] || '').trim()).map(x => x[1]);
+    if (cr) {
+      const g = d ? diffDays(d, cr.date) : 0; if (g < 0) P.push(`採卵日（${_fmtR(cr.date)}）が、移植日（${_fmtR(d)}）よりあとです`); else if (F.type === '新鮮' && g > 1) P.push(`新鮮胚なのに、採卵から${g}日あとの移植です`);
+      if (cr.sire && F.sire && nm(cr.sire) !== nm(F.sire)) P.push(`種雄牛が、証明書は「${F.sire}」、採卵記録は「${cr.sire}」です`);
+      const dn = cows.find(x => x.id === cr.donorId) || (retiredCows || []).find(x => x.id === cr.donorId); if (dn && dn.name && F.donor && nm(dn.name) !== nm(F.donor)) P.push(`ドナーが、証明書は「${F.donor}」、採卵記録は「${dn.name}」です`);
+      _donorAiProblems(cr).filter(x => !/精液証明書番号が空/.test(x)).forEach(x => P.push(x));
+    } else if (F.donor && [...cows, ...(retiredCows || [])].filter(x => x.name === F.donor).length > 1) P.push(`「${F.donor}」という牛が2頭以上います。ドナーの個体識別番号を確かめてください`);
+    const eno = nm(String(r.s || '').includes('×') ? (r.n || '') : r.s).replace(/^[0-9A-Z]{6}-(?=\d{2}[A-L]\d{2}B)/, '');
+    if (eno) { const U = [];
+      INSEM_BOOK_DATA.forEach((x, i) => { const e = insemBookEdits['static_' + i] || {}, z = { ...x, ...e }; if (!e._deleted && nm(z.s) === eno && !(z.t === r.t && z.d === d)) U.push(`${z.t} ${_fmtR(z.d)}`); });
+      insemBookRecords.forEach((z, i) => { if (!(insemBookEdits['dynamic_' + i] || {})._deleted && nm(z.s) === eno && !(z.t === r.t && z.d === d)) U.push(`${z.t} ${_fmtR(z.d)}`); });
+      (transferBook || []).forEach(z => { if (nm(z.embryoNo) === eno && !(O && String(z.recipientNationalId || '') === String(O.nationalId || '') && z.transferDate === d) && !(O && !O.nationalId && nm(z.recipientName) === nm(O.name))) U.push(`${z.farmName || ''} ${z.recipientName || ''} ${_fmtR(z.transferDate)}`); });
+      if (U.length) P.push(`同じ胚番号が、ほかの移植にも使われています（${[...new Set(U)].slice(0, 3).join('、')}）`); }
+    const c = O ? null : cows.find(x => x.id === r.t);
+    if (c) {
+      const K = calves.filter(k => k.damId === c.id && k.dob && d && diffDays(k.dob, d) >= 225 && diffDays(k.dob, d) <= 312), same = _bookOf(c.id).filter(x => x.d === d).length;
+      K.forEach(k => { const n = diffDays(k.dob, d), tag = k.earTagId || _fmtR(k.dob) + '生まれの子', b = k._insLock ? { date: k.insemDate } : insemForBirth(c, k.dob, k.insemType || 'et');
+        if (b && b.date && Math.abs(diffDays(b.date, d)) > 2) { P.push(`${tag} のもとになったのは、${_fmtR(b.date)}${b.sire ? ' ' + b.sire : ''} の方です（この行は${_fmtR(d)}）`); return; }
+        if (Math.abs(n - 278) > 15) P.push(`${tag} はお産まで${n}日です（移植からは、ふつう278日前後）`);
+        if (k.embryoNo && eno && nm(k.embryoNo) !== eno && nm(k.embryoNo).replace(/-\d+$/, '') === eno.replace(/-\d+$/, '') && same > 1) { if (K.length === 1) P.push(`この日は胚を${same}個移植していて、${tag} は「${k.embryoNo}」の子になっています`); }
+        else if (k.embryoNo && eno && nm(k.embryoNo) !== eno) P.push(`${tag} の胚番号は「${k.embryoNo}」です（この行は「${r.s}」）`);
+        if (k.sire && F.sire && nm(k.sire) !== nm(F.sire)) P.push(`${tag} の父は「${k.sire}」、証明書は「${F.sire}」です`);
+        if (k.donor && F.donor && nm(k.donor) !== nm(F.donor)) P.push(`${tag} のドナーは「${k.donor}」、証明書は「${F.donor}」です`); });
+      if (!K.length && !onDay && _bookOf(c.id).some(x => x.d === d && x.pregResult === 'negative')) P.push('妊鑑が「陰性」の移植です');
+    }
+    if (blank.length) P.push('空の欄：' + blank.join('・'));
+    if (P.length) out.push(`■ ${O ? (O.earTag || '') : r.t || ''} ${F.recName || ''}　${_fmtR(d)} ${F.embryo || r.s || ''}\n${[...new Set(P)].map(x => '・' + x).join('\n')}`);
+  });
+  return out;
+}
+/* ★ 版0499：よその農家の牛に授精した証明書（外部授精簿）の確認 */
+function _extProblems(L) {
+  const out = [], T = today(), all = _extAI(), nm = x => String(x || '').replace(/[\s♂]/g, '');
+  L.forEach(r => { const P = [], I = (farmTargets._farmInfo || {})[r.farm] || {};
+    const blank = [[r.name, '牛の名前'], [r.dob, '生年月日'], [r.breed, '品種'], [r.n, '精液証明書番号'], [r.q, '授精証明書番号'], [I.owner, '飼養者の氏名'], [I.addr, '飼養者の住所']].filter(x => !String(x[0] || '').trim()).map(x => x[1]);
+    if (r.date > T) P.push('授精日が、今日より先の日付です');
+    if (r.dob && r.date && diffDays(r.date, r.dob) < 270) P.push(`授精したときの月齢が、生後${diffDays(r.date, r.dob)}日です。授精日か生年月日を確かめてください`);
+    if (typeof _zsNidOK === 'function' && !_zsNidOK(String(r.nid || ''))) P.push(`個体識別番号「${r.nid || ''}」が正しくないようです`);
+    const o = all.filter(x => x.id !== r.id && x.nid === r.nid && Math.abs(diffDays(x.date, r.date)) <= 2 && nm(x.sire) !== nm(r.sire)); if (o.length) P.push(`同じ牛に近い日で、父のちがう授精があります（${o.map(x => _fmtR(x.date) + ' ' + x.sire).join('・')}）`);
+    const K = (farmTargets._extCows || {})[r.nid]; if (K && K.dob && r.dob && K.dob !== r.dob) P.push(`この牛の生年月日が、前の記録（${_fmtR(K.dob)}）とちがいます`);
+    if (/^\d+$/.test(String(r.q || '').trim())) { const u = _certNoUsed(String(r.q).trim(), '', r.date, r.id); if (u) P.push(`授精証明書番号 ${r.q} は、ほかの授精にも使われています（${u}）`); }
+    if (blank.length) P.push('空の欄：' + blank.join('・'));
+    if (P.length) out.push(`■ ${r.farm || ''} ${r.name || r.nid || ''}　${_fmtR(r.date)} ${r.sire || ''}\n${P.map(x => '・' + x).join('\n')}`); });
+  return out;
+}
+const _certAskMsg = P => `印刷の前に確かめてください（${P.length}件）\n\n${P.slice(0, 12).join('\n\n')}${P.length > 12 ? `\n\nほか${P.length - 12}件` : ''}\n\nこのまま印刷の画面を開きますか？`;
+function _etGate(recs, again) {
+  if (_certPass) return true; let P = []; try { P = _etProblems(recs); } catch (e) { console.error('etGate', e); P = ['確認の途中で問題が起きました。中身をよく見てください']; }
+  if (!P.length) return true;
+  appConfirm(_certAskMsg(P), { ok: 'このまま開く', cancel: 'やめて直す' }).then(ok => { if (!ok) return; _certPass = true; try { again(); } finally { _certPass = false; } });
+  return false;
+}
+let _certPass = false;
+function _certGate(list, again) {
+  if (_certPass) return true; let P = []; try { P = _certProblems(list); } catch (e) { console.error('certGate', e); P = ['確認の途中で問題が起きました。中身をよく見てください']; }
+  if (!P.length) return true;
+  appConfirm(`印刷の前に確かめてください（${P.length}件）\n\n${P.slice(0, 12).join('\n\n')}${P.length > 12 ? `\n\nほか${P.length - 12}件` : ''}\n\nこのまま印刷の画面を開きますか？`, { ok: 'このまま開く', cancel: 'やめて直す' }).then(ok => { if (!ok) return; _certPass = true; try { again(); } finally { _certPass = false; } });
+  return false;
 }
 function _certSnapText(o) { if (o.ai) return 'ドナー授精 ' + o.ai; return [_fmtR(o.d), o.s, o.q && o.q !== '-' ? 'No.' + o.q : ''].filter(Boolean).join('・'); }
 /* 9/30生まれまでに一律で付けた印（2026/11/9）。出した記録ではない */
@@ -33255,22 +33396,15 @@ function printSelectedCerts() {
   if (!_certOK('ai')) return;
   const checks = document.querySelectorAll('.insem-cert-check:checked');
   if (!checks.length) { alert('証明書を印刷する行を選択してください（📄チェックボックス）'); return; }
-  window._lastCertRows = Array.from(checks).map(c => ({ src: c.dataset.src, idx: parseInt(c.dataset.idx) }));
+  const _sel0 = Array.from(checks).map(c => ({ src: c.dataset.src, idx: parseInt(c.dataset.idx) }));
+  if (!_certGate(_sel0, printSelectedCerts)) return;   // ★ 版0498
+  window._lastCertRows = _sel0;
 
   // 選択行を日付昇順で並び替え
   const selected = Array.from(checks).map(c => {
     const src = c.dataset.src;
     const idx = parseInt(c.dataset.idx);
-    let r;
-    if (src === 'dynamic') {
-      r = insemBookRecords[idx];
-    } else {
-      const base = INSEM_BOOK_DATA[idx];
-      if (!base) return null;
-      const ekey = src + '_' + idx;
-      const edit = insemBookEdits[ekey] || {};
-      r = { ...base, n: edit.n||base.n, q: edit.q||base.q, m: edit.m||base.m, d: edit.d||base.d, op: edit.op||base.op||'' };
-    }
+    const r = _certRow(src, idx);   // ★ 版0498：直した内容を必ず反映
     if (!r) return null;
 
     // ET記録の場合：ドナー牛へのAI記録を使って証明書を生成
@@ -33279,10 +33413,10 @@ function printSelectedCerts() {
       // 採卵記録からロット番号で該当レコードを特定
       const lotKey = r.s.replace(/-\d+$/, '');
       const colRec = collectionRecordsNew.find(cr => cr.lot === lotKey);
-      if (!colRec || !colRec.aiDates || colRec.aiDates.length === 0) return r;
+      if (!colRec || !colRec.aiDates || colRec.aiDates.length === 0) return null;   // ★ 版0499：前は受卵牛に授精した証明書になっていた
 
-      const donorCow = cows.find(c => c.id === colRec.donorId);
-      if (!donorCow) return r;
+      const donorCow = cows.find(c => c.id === colRec.donorId) || (retiredCows || []).find(c => c.id === colRec.donorId);
+      if (!donorCow) return null;
 
       // aiDatesから授精簿のAI記録を取得
       const allRecs = [
@@ -33323,7 +33457,7 @@ function printSelectedCerts() {
   }).filter(Boolean).sort((a,b) => (a.d||'').localeCompare(b.d||''));
 
   if (!selected.length) {
-    alert('発行できる授精証明書がありません。\nドナーAIが全て他の術者による授精のため、証明書の発行は不要です。');
+    alert('発行できる授精証明書がありません。\n移植で生まれた子は、ドナーの授精の証明書になります。ドナーの授精がほかの術者のものか、採卵記録が見つかりません。');
     return;
   }
 
@@ -33350,6 +33484,7 @@ function printSelectedCerts() {
 
 function openCertPreview(records) {
   if (!_certOK('ai')) return;
+  _lastCertRecords = null;   // ★ 版0499：前に開いた移植証明書が残っていると、上のチェックを押したとき授精証明書がそれに入れかわっていた
   window._certPageAfter = null;
   var modal = document.getElementById('modal-cert-preview');
   if (!modal) return;
@@ -35451,7 +35586,7 @@ function _zsMatch(L) {
     const df = [...n].filter((x, i) => x !== a.nid[i]).length; if (df <= 2 || n.slice(-4) === a.nid.slice(-4)) P.push([df, a, c]); }); });
   P.sort((x, y) => x[0] - y[0]).forEach(([, a, c]) => { if (fix[a.nid] || used.has(c)) return; used.add(c); fix[a.nid] = { c, old: nd(c) }; });
   // 小原農場の 25-c59：母 はれみ（b73）の分娩は 2025/11/10 だけ。子牛のほうだけ 11/13 になっていて、番号も一覧のどの牛とも合わない → 残った 1671539844（2025/11/10・雄）
-  if (window.FARM_CFG && FARM_CFG.farmId === 'obara' && ids.has('1671539844') && !have['1671539844'] && !fix['1671539844']) { const c = calves.find(x => nd(x) === '1725739875' && x.damId === 'b73' && x.dob === '2025-11-13'); if (c) fix['1671539844'] = { c, old: nd(c), dob: '2025-11-10' }; }
+  if (window.FARM_CFG && FARM_CFG.farmId === 'obara' && ids.has('1671539844') && !have['1671539844'] && !fix['1671539844']) { const c = calves.find(x => nd(x) === '1725739875' && x.damId === 'b73' && ['2025-11-13', '2025-11-10'].includes(x.dob)); if (c) fix['1671539844'] = { c, old: nd(c), dob: '2025-11-10' }; }
   return { have, fix };
 }
 function _zsN(s) { return String(s == null ? '' : s).normalize('NFKC').trim(); }
@@ -35565,6 +35700,37 @@ async function _ccLoadMeta() {
   if (B) { try { const v = (await B.child('m').once('value')).val() || {}; Object.keys(v).forEach(id => out.push({ id, ...v[id] })); } catch (e) { window._ccErr = String(e && e.message || e); } }
   _ccQueue().forEach(it => { if (!out.some(o => o.id === it.id)) out.push({ id: it.id, ...it.m, _local: true }); });
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+/* ★ 版0500：印刷した授精証明書の控えには「証明書No（精液証明書番号）」があるのに、授精簿では空になっている行を見つけて、控えの番号に戻す。
+   No.・母の個体識別番号・授精日・父の4つが、控えと授精簿で全部同じ行だけ。入れる前に中身を見せて聞く。すでに番号が入っている行は変えない */
+function _ccParseAi(html) {
+  const d = document.createElement('div'); d.innerHTML = html; const T = [...d.querySelectorAll('td')].map(x => x.textContent.replace(/[\s　]+/g, '')), i = T.findIndex(x => /^家畜人工授精用/.test(x)), j = T.findIndex(x => x === '精液注入年月日');
+  const ymd = (T[j + 1] || '').match(/(\d{4})年(\d{1,2})月(\d{1,2})日/), ok = i >= 0 && T[i + 2] === '名前';   // 並びは「家畜人工授精用｜番号｜名前｜父」
+  const q = (d.textContent.replace(/[\s　]+/g, '').match(/第(\d+)号授精証明書/) || [])[1] || '';
+  return { q, n: ok ? T[i + 1] : '', s: ok ? T[i + 3] : '', d: ymd ? `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}` : '' };
+}
+async function _ccFindLostNos() {
+  const nm = x => String(x || '').replace(/[\s　♂]/g, ''), nd = x => String(x || '').replace(/\D/g, ''), out = [];
+  const rows = insemBookRecords.map((r, i) => ({ r, x: _certRow('dynamic', i) })).filter(o => o.x && o.x.insemType !== 'et' && !String(o.x.n || '').trim() && /^\d+$/.test(String(o.x.q || '').trim())); if (!rows.length) return out;
+  const B = _ccBase(); if (!B) return out;
+  const M = (await _ccLoadMeta()).filter(m => m.kind === 'ai' && m.no);
+  for (const o of rows) {
+    const c = cows.find(x => x.id === o.x.t) || (retiredCows || []).find(x => x.id === o.x.t); if (!c) continue;
+    for (const m of M.filter(m => String(m.no) === String(o.x.q).trim() && nd(m.nid) === nd(c.nationalId))) {   // 新しい控えから順に見る
+      const loc = _ccQueue().find(x => x.id === m.id), html = loc ? loc.html : (await B.child('h/' + m.id).once('value')).val() || '', p = html ? _ccParseAi(html) : null;
+      if (p && p.n && p.q === String(o.x.q).trim() && p.d === o.x.d && nm(p.s) === nm(o.x.s)) { out.push({ r: o.r, n: p.n, c, d: o.x.d, s: o.x.s, q: p.q, at: m.date }); break; }
+    }
+  }
+  return out;
+}
+async function ccRestoreLostNos() {
+  if (window._ccLostBusy) return; window._ccLostBusy = true;
+  try {
+    const no = JSON.parse(localStorage.getItem('_ccLostNo') || '[]'), L = (await _ccFindLostNos()).filter(x => !no.includes(x.q)); if (!L.length) return;
+    if (!await appConfirm(`印刷した証明書の控えには番号があるのに、授精簿では「証明書No」が空の行が${L.length}件あります。\n控えと同じ番号を授精簿に入れますか？\n\n${L.map(x => `・${x.c.id} ${x.c.name || ''}　${_fmtR(x.d)} ${x.s}　No.${x.q} → 証明書No ${x.n}`).join('\n')}`, { ok: '授精簿に入れる', cancel: '入れない' })) { localStorage.setItem('_ccLostNo', JSON.stringify([...new Set([...no, ...L.map(x => x.q)])])); return; }
+    let n = 0; L.forEach(x => { const r = insemBookRecords.find(r => r.id === x.r.id) || x.r; if (String(r.n || '').trim() || r.d !== x.d) return; r.n = x.n; r._mt = Date.now(); n++; });
+    save(); try { renderInsemBook(); } catch (e) {} appAlert(`${n}件の「証明書No」を授精簿に入れました`);
+  } catch (e) { console.warn('ccLost', e); } finally { window._ccLostBusy = false; }
 }
 window._ccF = window._ccF || { kind: 'all', y: 'all', q: '' };
 async function openCertCopies() {
@@ -40356,6 +40522,7 @@ async function printExtAICerts() {
   if (!_certOK('ai')) return;
   const L = _extAI().filter(r => _extSel.has(r.id) && !r.op); if (!L.length) { appAlert('証明書を出す記録にチェックを入れてください（術者がちがう記録は出せません）'); return; }
   for (const r of L) { if (!r.q) { const v = await appPrompt(`${r.farm} ${r.name || r.nid} の授精証明書番号（空欄でも出せます）`, ''); if (v == null) return; r.q = String(v).trim(); } }
+  { const P = _extProblems(L); if (P.length && !await appConfirm(_certAskMsg(P), { ok: 'このまま開く', cancel: 'やめて直す' })) { save(); renderExtAIList(); return; } }   // ★ 版0499：「済み」にする前に確かめる
   const rows = []; L.sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { const I = (farmTargets._farmInfo || {})[r.farm] || {}; for (let k = 0; k < (+r.count || 1); k++) rows.push({ t: '', c: '', d: r.date, s: r.sire, n: r.n || '', q: r.q || '', op: '', m: '', _ext: { name: r.name, nid: r.nid, dob: r.dob, breed: r.breed, regOrg: r.regOrg, regNo: r.regNo, owner: I.owner || r.farm, addr: I.addr || '' } }); });
   L.forEach(r => { r.certAt = r.certAt || today(); r._mt = Date.now(); }); save(); _extSel.clear(); renderExtAIList();
   openCertPreview(rows);
@@ -44684,6 +44851,7 @@ function _syncHash(str) {   // 32bit FNV-1a
   return (h >>> 0).toString(36);
 }
 const _syncItemKey = x => (x && typeof x === 'object' && x.id != null) ? 'i:' + x.id : 'h:' + _syncHash(JSON.stringify(x));
+window._syncItemKey = _syncItemKey;   // ★ 版0497：授精簿をまとめる所（外側）から呼べず、消した行の印を見ないまま行を戻していた
 // ★ 2026/11/18：牛・子牛・タスクなどは、1頭（1件）の中の欄ごとにも指紋を取っておく。
 //   両方の端末で同じ牛を変えたとき、牛まるごと新しい方にするのではなく、欄ごと（移動・授精などの記録は1件ずつ）にまとめる。
 //   （前は、止まっていた端末が古い中身のまま自動の直しで全部の牛を変えて送ると、ほかの端末で入れた移動などが全部消えていた）
@@ -44879,6 +45047,7 @@ function _syncLegacyMerge(k, rv, lv) {
   return rv;
 }
 // クラウドの値と手元の値をまとめる（base があれば3方向、なければ前からのやり方）
+window._devKey = _devKey; window._syncLostLog = _syncLostLog; window._tabShowStop = _tabShowStop;   // ★ 版0497：外側からも呼ぶ
 function _devKey() {
   let d = ''; try { d = localStorage.getItem('_devKey') || ''; if (!d) { d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem('_devKey', d); } } catch (e) { d = 'dx'; }
   return d;
@@ -45121,7 +45290,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120496';
+const APP_BUILD = '2026120500';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -47226,6 +47395,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
   function vCert(keepScroll) {
     const tabs = [subOn() ? ['sub', '🏛 農協提出'] : null, cpOn.ai() ? ['ai', '💉 授精'] : null, cpOn.et() ? ['et', '🧬 移植'] : null, cpOn.egg() ? ['egg', '🥚 受精卵'] : null, ['req', '📨 依頼']].filter(Boolean);
     if (!tabs.some(t => t[0] === CP.tab)) CP.tab = tabs[0][0];
+    if (CP.tab === 'egg') CP.done = false;   // ★ 版0497：受精卵には「まだ・発行済み」が無い。発行済みを見たまま受精卵の欄に来ると、無い数（todoN）を使って止まっていた
     const I = cpItems(CP.tab, CP.done);
     const okKeys = new Set(I.filter(it => CP.tab === 'egg' || (CP.tab !== 'req' && it.row)).map(it => it.key));
     CP.sel = new Set([...CP.sel].filter(k => okKeys.has(k)));
@@ -47249,7 +47419,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
         if (!CP.done) return `<details class="nui-card" style="padding:0;margin-bottom:10px;overflow:hidden;" ${selN || CP.eggOpen === g.col.id ? 'open' : ''} ontoggle="if(this.open)window._nuiEggOpen('${jsq(g.col.id)}')"><summary style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#171b26;cursor:pointer;list-style:none;"><span style="flex:1;min-width:0;"><b>${esc(md(g.col.date || ''))}</b> <span style="color:#4ade80;font-weight:700;">${esc(d0.dam || '')}</span> × ${esc(d0.sire || g.col.sire || '')}<br><span style="font-size:11px;color:#64748b;">${esc(g.col.lot || '')}・${g.L.length}個${selN ? `・<span style="color:#4ade80;">${selN}個えらんだ</span>` : ''}</span></span><span style="font-size:12px;color:#94a3b8;white-space:nowrap;">発行 ▼</span></summary>
           <div style="display:flex;justify-content:flex-end;padding:8px 12px 0;"><button class="nui-chip${all ? ' on' : ''}" onclick="nuiCpG('${jsq(g.col.id)}')">${all ? '✓ 全部えらんだ' : '全部えらぶ'}</button></div>${g.L.map(cpRowHTML).join('')}</details>`;
         return `<div class="nui-card" style="padding:0;margin-bottom:10px;overflow:hidden;">
-          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#171b26;"><span style="flex:1;min-width:0;"><b>${esc(md(g.col.date || ''))}</b> <span style="color:#4ade80;font-weight:700;">${esc(d0.dam || '')}</span> × ${esc(d0.sire || g.col.sire || '')}<br><span style="font-size:11px;color:#64748b;">${esc(g.col.lot || '')}・${g.L.length}個${todoN ? `・<span style="color:#fbbf24;">まだ ${todoN}個</span>` : '・全部発行済み'}</span></span>
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#171b26;"><span style="flex:1;min-width:0;"><b>${esc(md(g.col.date || ''))}</b> <span style="color:#4ade80;font-weight:700;">${esc(d0.dam || '')}</span> × ${esc(d0.sire || g.col.sire || '')}<br><span style="font-size:11px;color:#64748b;">${esc(g.col.lot || '')}・${g.L.length}個</span></span>
           <button class="nui-chip${all ? ' on' : ''}" onclick="nuiCpG('${jsq(g.col.id)}')">${all ? '✓ 全部' : '全部えらぶ'}</button></div>${g.L.map(cpRowHTML).join('')}</div>`; }).join('');
     } else list = `<div class="nui-card" style="padding:0 10px;">${I.map(cpRowHTML).join('')}</div>`;
     const other = CP.tab === 'et' && !CP.done ? `<details style="margin-top:16px;"><summary style="cursor:pointer;font-size:13px;color:#94a3b8;">🐄 他の農家へ出した胚の移植証明書 ▼</summary>
@@ -47271,7 +47441,8 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     if (st) { const s2 = document.querySelector('#nui-scr .sb'); if (s2) s2.scrollTop = st; }
   }
   function cpRefreshFoot() { const f = document.querySelector('#nui-scr .sf .wrap'); if (f) f.innerHTML = cpFoot(); }
-  window.nuiCert = function (tab) { try { window._certSubInit(); } catch (e) {} CP = { tab: tab || (CP && CP.tab) || (subOn() ? 'sub' : 'ai'), done: false, sel: new Set() }; vCert(); try { sideMark('cert'); } catch (e) {} };
+  window.nuiCert = function (tab) { setTimeout(() => { try { ccRestoreLostNos(); } catch (e) {} }, 400);   // ★ 版0500
+    try { window._certSubInit(); } catch (e) {} CP = { tab: tab || (CP && CP.tab) || (subOn() ? 'sub' : 'ai'), done: false, sel: new Set() }; vCert(); try { sideMark('cert'); } catch (e) {} };
   window.CP_setSubd = v => { if (CP) CP.subd = v; };
   window.nuiCpSub = function () {
     if (!CP || !CP.sel.size) return; const d = (document.getElementById('cp-subd') || {}).value || CP.subd || today();
@@ -47397,9 +47568,12 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
       return;
     }
     const rows = I.map(it => it.row).filter(Boolean);
+    if (CP.tab === 'ai' && !_certGate(rows.map(r => ({ src: r._src, idx: +r._idx })), nuiCpPrint)) return;   // ★ 版0498
+    if (CP.tab === 'et') { window._etCertRecipient = null; window._etCertRegOrg = ''; window._etCertRegNo = ''; window._etCertBreed = ''; if (!_etGate(rows.map(r => _certRow(r._src, +r._idx)), nuiCpPrint)) return; }   // ★ 版0499
+    const _wasPass = _certPass; if (CP.tab === 'ai' || CP.tab === 'et') _certPass = true;   // ここで確かめたので、下の印刷ではもう聞かない
     const modal = $('modal-cert-preview'); if (modal) modal.classList.remove('open');
-    if (CP.tab === 'ai') { window._calfCertCalfIds = []; cpWithChecks('insem-cert-check', rows, printSelectedCerts); }
-    else cpWithChecks('et-cert-check', rows, printSelectedEtCerts);
+    try { if (CP.tab === 'ai') { window._calfCertCalfIds = []; cpWithChecks('insem-cert-check', rows, printSelectedCerts); }
+    else cpWithChecks('et-cert-check', rows, printSelectedEtCerts); } finally { _certPass = _wasPass; }
     if (modal && modal.classList.contains('open')) { const sn = {}; I.forEach(it => { if (!it.row || !it.c) return; const o = _certSnap(it.row._src, +it.row._idx); if (!o) return; if (CP.tab === 'ai' && it.et && (it.ai || []).length) o.ai = it.ai.map(r => _certSnap(r._src, +r._idx)).filter(Boolean).map(_certSnapText).join(' ／ '); sn[it.key] = o; }); window._certPageAfter = { kind: CP.tab, ids: I.map(it => it.key), snap: sn }; }
   };
   window._nuiEggQ = function (v) { CP.eq = v; clearTimeout(window._nuiEggQT); window._nuiEggQT = setTimeout(() => { vCert(true); const q = document.getElementById('nui-egg-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); };
