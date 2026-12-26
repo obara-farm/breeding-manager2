@@ -3677,12 +3677,12 @@ const _store = (() => {
         if (o && n && typeof o === 'object' && typeof n === 'object' && JSON.stringify(o) !== JSON.stringify(n)) SUBF.forEach(f => {
           if (!Array.isArray(o[f])) return; const ns = subH(n, f), os = subH(o, f);
           os.forEach(h => { if (!ns.has(h)) { T[k + '|' + key + '|' + f + '|' + h] = now; ch = true; } });
-          ns.forEach(h => { const tk = k + '|' + key + '|' + f + '|' + h; if (!os.has(h) && T[tk]) { delete T[tk]; ch = true; } });
+          ns.forEach(h => { const tk = k + '|' + key + '|' + f + '|' + h; if (!os.has(h) && T[tk]) { delete T[tk]; T['R|' + tk] = now; ch = true; } });
         });
       });
-      nm.forEach((n, key) => { if (!om.has(key) && T[k + '|' + key]) { delete T[k + '|' + key]; ch = true; } });   // 戻した（足し直した）ものの印は消す
+      nm.forEach((n, key) => { if (!om.has(key) && T[k + '|' + key]) { delete T[k + '|' + key]; T['R|' + k + '|' + key] = now; ch = true; } });   // 戻した（足し直した）ものの印は消す
       if (!ch) return;
-      const lim = now - 45 * 86400000; Object.keys(T).forEach(x => { if (T[x] < lim) delete T[x]; });
+      const lim = now - 45 * 86400000; Object.keys(T).forEach(x => { if (x !== '_since' && T[x] < lim) delete T[x]; });
       ls.setItem('delMarks', JSON.stringify(T));
     } catch (e) { console.error('delMarks', e); }
   };
@@ -8158,6 +8158,40 @@ function pregFits(e, ins, next) {
 }
 function _nextInsemDate(cow, ins) { return ((cow && cow.events) || []).filter(x => ['ai_done', 'et_done', 'estrus_ai'].includes(x.type) && x.date > ins && diffDays(x.date, ins) > 3).map(x => x.date).sort()[0] || ''; }
 function pregOfInsem(cow, ins) { const nx = _nextInsemDate(cow, ins); return ((cow && cow.events) || []).filter(e => pregFits(e, ins, nx)).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop() || null; }
+/* ★ 版0482：消したはずなのに戻ってきた予定のうち、牛の記録と食い違うものだけを見つける。勝手には消さず、一覧を見せて聞く。
+   ・妊娠中でないのに「分娩予定」「産室移動」が残っている
+   ・妊鑑の結果が出ているのに「CIDR挿入（？保留）」が残っている
+   ・授精・移植して妊鑑待ち（または妊娠中）なのに、その前に始めたプログラムのPG・E2・CIDR・AIが残っている */
+function ghostTasks() {
+  const out = [];
+  cows.forEach(c => {
+    const L = tasks.filter(t => t && t.cowId === c.id && !t.done && t.date); if (!L.length) return;
+    const ev = c.events || [], st = cowDisplayStatus(c).key;
+    const X = ev.filter(e => e && e.date && ['ai_done', 'et_done'].includes(e.type) && !e.donorAI).map(e => e.date).sort().pop() || '';
+    const isEt = ev.some(e => e && e.type === 'et_done' && e.date === X);
+    const prog = X && ev.some(e => e && !e._retired && PROG_START_TYPES.includes(e.type) && e.date > X);
+    L.forEach(t => {
+      const a = String(t.action || '');
+      if (a === '分娩予定' || a === '🏠 産室移動') { if (c.status !== 'pregnant' && !c.dueDate) out.push({ t, why: '今は妊娠中ではありません' }); else if (L.find(x => x.action === a && x.date === t.date) !== t) out.push({ t, why: '同じ予定が2つあります（1つは残します）' }); return; }
+      if (t.holdCidr) { const r = pregOfInsem(c, t.holdCidr.ins); if (r) out.push({ t, why: `妊鑑は${r.type === 'preg_positive' ? '陽性' : '陰性'}と出ています` }); return; }
+      if (!X || prog || (st !== 'wait' && st !== 'pregnant') || /^ドナー|採卵|前処置/.test(a)) return;
+      if (/CIDR|PG|E2|人工授精/.test(a) && (t.date < X || diffDays(t.date, X) > 3)) out.push({ t, why: `${fmtDate(X)}に${isEt ? '移植' : '授精'}済み（${st === 'wait' ? '妊鑑待ち' : '妊娠中'}）` });
+    });
+  });
+  return out;
+}
+async function askGhostTasks() {
+  if (window._tabStopped || window._ghostAsked) return; window._ghostAsked = true;
+  const G = ghostTasks(); if (!G.length) return;
+  const sig = today() + '|' + G.map(g => g.t.id).sort().join(); try { if (localStorage.getItem('_ghostNo') === sig) return; } catch (e) {}
+  const by = new Map(); G.forEach(g => { const k = g.t.cowId + '|' + g.why; if (!by.has(k)) by.set(k, { id: g.t.cowId, why: g.why, L: [] }); by.get(k).L.push(g.t); });
+  const msg = `牛の記録と合わない予定が ${G.length}件あります。\n前に消した予定が戻ってきたものかもしれません。\n\n` + [...by.values()].map(b => `■ ${b.id} ${cowDisplayName(b.id) || ''}\n${b.why}\n` + b.L.sort((x, y) => x.date.localeCompare(y.date)).map(t => `・${+t.date.slice(5, 7)}/${+t.date.slice(8)} ${t.action}`).join('\n')).join('\n\n') + '\n\nこの予定を削除しますか？牛の記録や授精簿は変わりません。';
+  if (!await appConfirm(msg, { ok: `${G.length}件を削除する`, cancel: '残しておく' })) { try { localStorage.setItem('_ghostNo', sig); } catch (e) {} return; }
+  const ids = new Set(G.map(g => g.t.id)), still = new Set(ghostTasks().map(g => g.t.id));
+  armUndo(`合わない予定を${ids.size}件消しました`);
+  tasks = tasks.filter(t => !(ids.has(t.id) && still.has(t.id) && !t.done));
+  save(); renderAll();
+}
 function negNoFollowup(cow) {
   if (!cow || cow.status !== 'open' || cowDisplayStatus(cow).key !== 'open') return '';
   const ev = cow.events || [], neg = ev.filter(e => e && e.type === 'preg_negative' && e.date).map(e => e.date).sort().pop();
@@ -44558,7 +44592,29 @@ function _watchUnknownWriter(remote) {
 // テスト用（同期のまとめ方を確かめる）
 window.__syncT = { hash: _syncHash, invSign: h => _invSign(h), reconcile: (k, r, l) => _syncReconcile(k, r, l), setSynced: (k, v) => { _syncedStr[k] = v; }, setBase: (k, v) => { _syncBase[k] = _syncDigest(v, k); }, clearBase: k => { delete _syncBase[k]; delete _syncedStr[k]; } };
 function _syncPut(k, v) { window._syncWriting = true; try { _store.setItem(k, v); } finally { window._syncWriting = false; } }
+/* ★ 版0482：「消した印」は、合わせるときに絶対に減らさない（足し合わせるだけ。45日で片づく）。
+   前は、端末の保存が消えた画面が保存すると、クラウドの印まで「消した」と見て失っていた（2026/12/26）。
+   印が無くなると、消した予定が「消えそうな記録」と取りちがえられて戻ってくる（b75 のPG・E2、r12 の分娩予定など）。
+   消したものを戻したときは「R|」の印を残し、新しい方に従う。_since ＝ この決まりで印を集め始めた時刻 */
+function _marksUnion(rv, lv) {
+  const P = x => { try { const v = JSON.parse(x || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
+  const A = P(rv), B = P(lv), o = {}, lim = Date.now() - 45 * 86400000;
+  [A, B].forEach(X => Object.keys(X).forEach(x => { const t = +X[x] || 0; if (x !== '_since' && t < lim) return; if (!(o[x] >= t)) o[x] = t; }));
+  Object.keys(o).forEach(x => { if (x.startsWith('R|')) { const y = x.slice(2); if (o[y] > o[x]) delete o[x]; else delete o[y]; } });
+  const c = {}; Object.keys(o).sort().forEach(x => { c[x] = o[x]; });
+  const same = Y => { const ks = Object.keys(Y); return ks.length === Object.keys(c).length && ks.every(x => Y[x] === c[x]); };
+  return rv && same(A) ? rv : lv && same(B) ? lv : JSON.stringify(c);
+}
+/* 最後にクラウドとそろえたのが、印を集め始めるより前の端末：手元にだけある古い記録は「もう消したもの」かもしれないので、クラウドの側を正とする
+   （手元で新しく足した・直した記録は、これまでどおり残る） */
+function _staleByMarks(rv) {
+  try { const s = +(JSON.parse(rv || '{}') || {})._since || 0, t = +localStorage.getItem('_lastSyncAt') || 0; return !s || !t || t < s; } catch (e) { return true; }
+}
+function _marksSince() {
+  try { const T = JSON.parse(_store.getItem('delMarks') || '{}') || {}; if (T._since) return; T._since = Date.now(); _syncPut('delMarks', JSON.stringify(T)); } catch (e) { console.error('marksSince', e); }
+}
 function _syncReconcile(k, rv, lv) {
+  if (k === 'delMarks') return _marksUnion(rv, lv);
   if (k === 'changeLog') { const r = _syncHistUnion(rv, lv); return r == null ? r : _histCapStr(r); }
   let m = _syncReconcile0(k, rv, lv);
   try { if (k === 'tasks' || k === 'cows') m = _syncKeepChecks(k, rv, lv, m); } catch (e) { console.error(e); }
@@ -44751,7 +44807,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120481';
+const APP_BUILD = '2026120482';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -44802,6 +44858,7 @@ function initFirebaseSync() {
     if (_checkAppBuild(remote, dbRef) && document.getElementById('build-banner') == null) return;   // 古い版 → 開き直す
     let needPush = false;
     if (remote) {
+      if (!_staleNow) { const dm = remote.delMarks; _staleNow = _staleByMarks(typeof dm === 'string' ? dm : JSON.stringify(dm || {})); }
       Object.keys(remote).sort((a, b) => { const r = x => x === 'delMarks' ? 0 : x === 'insemBookDelLog' ? 1 : 2; return r(a) - r(b); }).forEach(k => {
         const rv = typeof remote[k] === 'string' ? remote[k] : JSON.stringify(remote[k]);
         if (!SYNC_KEYS.includes(k)) { _store.setItem(k, rv); return; }   // _base など同期の対象外はそのまま
@@ -44823,7 +44880,9 @@ function initFirebaseSync() {
     else if (typeof loadData === 'function') { loadData(); renderAll(); }
     // 手元にしかない記録（電波がない間に入れた分など）を送る
     setTimeout(() => { if (typeof saveToFirebase === 'function') saveToFirebase(); }, needPush ? 300 : 500);
+    _marksSince();
     _staleNow = false; _syncTouch(); setInterval(() => { if (window._fbOnline !== false && !window._tabStopped && !_storeWiped()) _syncTouch(); }, 10 * 60000);
+    setTimeout(() => { try { askGhostTasks(); } catch (e) { console.error('ghostTasks', e); } }, 2500);
     // 自動日次バックアップ（1日1回）
     setTimeout(() => { runDailyBackup(dbRef); }, 3000);
 
@@ -44896,6 +44955,7 @@ function saveToFirebase() {
         if (cur == null) return lv;
         const rv = typeof cur === 'string' ? cur : JSON.stringify(cur);
         if (rv === lv) return lv;
+        if (k === 'delMarks') return _marksUnion(rv, lv);
         if (rv === _syncedStr[k]) return _syncBulkGuard(k, rv, lv, lv);   // ★ 版0479：前はここだけ確かめずにそのまま書いていた
         return _syncReconcile(k, rv, lv);
       }, (err, committed, snap) => {
