@@ -20546,7 +20546,6 @@ function reconcileCow(c) {
   }
   // 妊娠中の牛の「分娩予定」「産室移動」の予定が、今の分娩予定日とずれていたら合わせる（前の受胎で作った古い予定が残っていた対策）
   if (c.status === 'pregnant' && c.dueDate) {
-    const mvDate = addDays(c.dueDate, c.twin ? -20 : -10);
     const dues = tasks.filter(t => t.cowId === c.id && !t.done && t.action === '分娩予定');
     if (dues.length) {
       if (dues[0].date !== c.dueDate) { dues[0].date = c.dueDate; dues[0].detail = `分娩予定日: ${fmtDate(c.dueDate)}`; changed = true; }
@@ -20554,7 +20553,11 @@ function reconcileCow(c) {
     }
     const mvs = tasks.filter(t => t.cowId === c.id && !t.done && t.action === '🏠 産室移動');
     if (mvs.length) {
-      if (mvs[0].date !== mvDate) { mvs[0].date = mvDate; mvs[0].detail = `分娩予定日（${fmtDate(c.dueDate)}）の${c.twin ? '20' : '10'}日前`; changed = true; }
+      /* ★ 版0484：手で日付を変えた産室移動（産室が空くまで待つなど）を、開くたびに「10日前」へ戻していた。
+         中に書いてある分娩予定日が今と同じなら日付はさわらない。分娩予定日そのものが変わったときだけ合わせ直す。日数は牧場の設定に合わせる */
+      const md = String(mvs[0].detail || '').match(/分娩予定日（(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})）/), mdDue = md ? `${md[1]}-${md[2].padStart(2, '0')}-${md[3].padStart(2, '0')}` : '';
+      const mvN = _sanDays() + (c.twin ? 10 : 0), mvDate = addDays(c.dueDate, -mvN);
+      if (mvs[0].date !== mvDate && mdDue !== c.dueDate) { mvs[0].date = mvDate; mvs[0].detail = `分娩予定日（${fmtDate(c.dueDate)}）の${mvN}日前`; changed = true; }
       if (mvs.length > 1) { const keep = mvs[0]; tasks = tasks.filter(t => !(t.cowId === c.id && !t.done && t.action === '🏠 産室移動' && t !== keep)); changed = true; }
     }
   }
@@ -44837,7 +44840,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120483';
+const APP_BUILD = '2026120485';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -45837,7 +45840,8 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     const doneN = tasks.filter(t => (t.done || t.pregResult) && t.date === T && _shown(t)).length;
     const cat = { preg: 0, ins: 0, other: 0 };
     pend.forEach(t => { const a = t.action || ''; if (/妊娠鑑定|妊鑑/.test(a)) cat.preg++; else if (/AI|授精|ET|移植|種付/.test(a)) cat.ins++; else cat.other++; });
-    const due = cows.filter(c => c.status === 'pregnant' && c.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
+    const due = cows.filter(c => c.status === 'pregnant' && c.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .filter((c, i) => i < 3 || diffDays(c.dueDate, T) <= 3);   // ★ 版0485：早い3頭だけだと、お産が重なる日に隠れる牛がいた（12/27のr30など）。予定日を過ぎた牛と3日以内の牛は何頭でも全部出す
     const near = due.map(c => {
       const d = diffDays(c.dueDate, T);
       const [txt, col] = d < 0 ? ['予定日' + (-d) + '日超過', '#ef4444'] : d === 0 ? ['今日 ' + md(c.dueDate), '#f59e0b'] : ['あと' + d + '日 ' + md(c.dueDate), d <= 7 ? '#f59e0b' : '#94a3b8'];
