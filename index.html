@@ -845,10 +845,10 @@ input[type=date]{color-scheme:dark;}   /* ★ 版0427：カレンダーのマー
     <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');switchTab('history')">📝 変更履歴を見る</button>
     <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openFarmnoteImport()">📥 ファームノートのCSVから牛を取り込む</button>
     <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openZaisekiImport()">📥 在籍牛の一覧（JA・改良組合などのエクセル）から取り込む</button>
-    <button id="drugexp-btn" class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;display:none;" onclick="closeModal('modal-settings');openDrugExport()">💊 薬品管理ツールの薬の一覧を書き出す（農家さん用の薬を決めるため）</button>
+    <button id="drugexp-btn" class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;display:none;" onclick="closeModal('modal-settings');openDrugExport()">💊 薬の一覧を書き出す（農家さん用の薬を決めるため）</button>
     <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openFnStoryImport()">📋 ファームノートのストーリーを貼り付けて取り込む</button>
     <button class="btn btn-secondary only-noetcert" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openEtShareIn()">🧬 獣医さんから渡された移植の記録を取り込む</button>
-    <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openVetRules()">💊 予定をチェックしたら薬品管理にも記録する（設定）</button>
+    <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openVetRules()">💊 予定をチェックしたら治療の記録にも入れる（設定）</button>
     <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:13px;" onclick="closeModal('modal-settings');openCullSettings()">🔻 廃用検討・繁殖障害の基準</button>
     <button class="btn btn-secondary" style="width:100%;margin-bottom:14px;font-size:12px;" onclick="closeModal('modal-settings');pushInsemBookAsTruth()">🔁 授精簿が端末ごとに違うとき：この端末の内容を正しいものにする</button>
 
@@ -1172,10 +1172,10 @@ input[type=date]{color-scheme:dark;}   /* ★ 版0427：カレンダーのマー
 <div class="modal-overlay" id="modal-vetrules">
   <div class="modal">
     <div class="modal-title">
-      <span>💊 予定チェック → 薬品管理に記録</span>
+      <span>💊 予定チェック → 治療の記録に入れる</span>
       <button class="modal-close" onclick="closeModal('modal-vetrules')">✕</button>
     </div>
-    <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px;">予定（タスク）を済みにしたとき、予定の名前に下の言葉が入っていれば、その薬を薬品管理の処置記録に入れて在庫も減らします。量は予定の文字に「2ml」などがあればそれを使い、無ければここの量を使います。</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px;">予定（タスク）を済みにしたとき、予定の名前に下の言葉が入っていれば、その薬を治療の記録に入れて在庫も減らします。量は予定の文字に「2ml」などがあればそれを使い、無ければここの量を使います。</div>
     <div id="vetrules-body"></div>
   </div>
 </div>
@@ -1191,7 +1191,7 @@ input[type=date]{color-scheme:dark;}   /* ★ 版0427：カレンダーのマー
 <div class="modal-overlay" id="modal-vetauto">
   <div class="modal">
     <div class="modal-title">
-      <span>💊 薬品管理にも記録しますか？</span>
+      <span>💊 治療の記録にも入れますか？</span>
       <button class="modal-close" onclick="vetAutoSkip()">✕</button>
     </div>
     <div id="vetauto-body"></div>
@@ -1627,18 +1627,16 @@ input[type=date]{color-scheme:dark;}   /* ★ 版0427：カレンダーのマー
   <div id="herd-container"></div>
 </div>
 
-<!-- 💊 薬品管理（別ツールを埋め込み） -->
+<!-- 💊 薬品・治療（版0503：前の薬品管理ツールは使わない。全部この中） -->
 <div class="page" id="page-vet">
   <div class="section-header">
-    <div class="section-title" id="vet-page-title">💊 薬品管理</div>
-    <a id="vet-page-extlink" href="https://obara-farm.github.io/vet-inventory/" target="_blank" rel="noopener" style="font-size:12px;color:var(--info);">別タブで開く ↗</a>
+    <div class="section-title" id="vet-page-title">💊 薬品・治療</div>
   </div>
   <!-- 休薬中の牛は下の薬品管理の画面にも出るので、ここでは出さない（二重になるため） -->
   <div id="vet-wd-summary" style="display:none;"></div>
   <div id="vet-mode"></div>
   <div id="vet-cow-hint"></div>
   <div id="farm-vet"></div>
-  <iframe id="vet-frame" title="薬品管理" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--border);border-radius:10px;background:#fff;"></iframe>
 </div>
 
 <!-- データ点検 -->
@@ -4820,7 +4818,7 @@ function save() {
   try { stampChangedCows(); } catch (e) { console.error('stampChangedCows', e); }
   try { stampChangedCalves(); } catch (e) { console.error('stampChangedCalves', e); }
   try { dedupeInsemDupRows(); } catch (e) { console.error('dedupeInsemDupRows', e); }
-  try { ensureInsemIds(); } catch (e) { console.error('ensureInsemIds', e); }
+  try { ensureInsemIds(); _ibFillGuard(); } catch (e) { console.error('ensureInsemIds', e); }   // ★ 版0501：番号は、自分で消したとき以外は空にならない
   try { stampChangedInsem(); } catch (e) { console.error('stampChangedInsem', e); }
   try { stampDonorFlags(); } catch (e) { console.error('stampDonorFlags', e); }
   if (!_firebaseReady) {
@@ -5126,6 +5124,8 @@ function initApp() {
   try { if (fixEtCalfMaternal()) save(); } catch (e) { console.error('etMaternal', e); }   // ★ 12/19：ETの子の母の父をドナーの系統に直す   // ★ 12/18：開いたときに子牛の予定（ワクチン・イーエスイーなど）を作る
   try { if (addMissingBookRowsOnce()) save(); } catch (e) { console.error('bookRows', e); }
   try { if (cleanZeroDates()) save(); } catch (e) { console.error('zeroDates', e); }   // ★ 版0487
+  try { if (fixR29OpOnce()) save(); } catch (e) { console.error('r29op', e); }   // 位置の印を行に移すより先に
+  try { if (dropPosEditsOnce()) save(); } catch (e) { console.error('posEdits', e); }   // ★ 版0501
   try { if (fixCalfIdsOnce()) save(); } catch (e) { console.error('fixIds', e); }
   try { if (fixB73CalvingOnce()) save(); } catch (e) { console.error('fixB73', e); }
   try { if (fixB73InsemOnce()) save(); if (healCalfInsem()) save(); } catch (e) { console.error('calfInsem', e); }   // ★ 版0494
@@ -8278,6 +8278,21 @@ function fillLastCalvingOnce() {
 }
 /* ★ 版0497：小原農場：在籍一覧（2026/12/24）と番号だけがちがう子牛11頭の個体識別番号を直す（1回だけ）。
    耳標・母・生年月日・性別が一覧と合い、番号がまちがいの値のままのときだけ。ほかの牛がもうその番号を持っていれば触らない */
+/* ★ 版0502：小原農場：r29 の R7 5/19 の移植（25E19B2-3）は自分で移植したもの（本人確認）。「何番目の行」に付いていた術者「TBS」が、並びの変化でこの行に付いていた。1回だけ消す */
+function fixR29OpOnce() {
+  if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara') || !farmTargets || farmTargets._r29op502) return 0;
+  const i = insemBookRecords.findIndex(r => r && r.t === 'r29' && r.d === '2025-05-19' && r.s === '25E19B2-3'); if (i < 0) return 0;
+  const r = insemBookRecords[i], e = (insemBookEdits || {})['dynamic_' + i]; if (e && e.op === 'TBS') delete e.op;
+  if (String(r.op || '').trim() === 'TBS') { r.op = ''; r._mt = Date.now(); }
+  farmTargets._r29op502 = 1; return 1;
+}
+function dropPosEditsOnce() {
+  let n = 0; const E = insemBookEdits || {}; if (!Object.keys(E).some(k => /^dynamic_\d+$/.test(k))) return 0;
+  Object.keys(E).forEach(k => { const m = k.match(/^dynamic_(\d+)$/); if (!m) return; const e = E[k] || {}, r = insemBookRecords[+m[1]]; if (Object.keys(e).some(f => !['op', '_mt'].includes(f))) return;
+    if (r && !String(r.op || '').trim() && e.op && !(FARM_CFG.farmId === 'obara' && r.t === 'f83')) { r.op = e.op; r._mt = Date.now(); }   // 今見えているとおりに、行そのものへ移す
+    delete E[k]; n++; });
+  return n;
+}
 function fixCalfIdsOnce() {
   if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara') || (farmTargets && farmTargets._ids497)) return 0; let n = 0;
   [['25-c59', 'b73', '1725739875', '1671539844'], ['25-c60', 'b42', '1725739851', '1671539851'], ['25-c61', 'r26', '1725739868', '1671539868'], ['26-c1', 'r20', '1725740047', '1725240047'],
@@ -10753,7 +10768,7 @@ function renderDisease(el, Y) {
   const esc = _stEsc;
   if (!_vetData) {
     try { startVetSync(); } catch (e) {}
-    el.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:30px 0;">薬品管理のデータを読み込み中です…<br><span style="font-size:11px;">（オフラインのときは表示できません）</span></div>';
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:30px 0;">薬のデータを読み込み中です…<br><span style="font-size:11px;">（オフラインのときは表示できません）</span></div>';
     return;
   }
   const S = _disState;
@@ -10806,7 +10821,7 @@ function renderDisease(el, Y) {
         <div class="ann-n" style="width:42px;color:var(--muted);font-weight:400;font-size:11px;">前年${pv}</div>
       </div>${open ? `<div class="ann-card" style="margin:0 0 6px;">${L.sort((a, b) => a.date.localeCompare(b.date)).map(t => `<div class="ann-item"><span class="ann-d">${esc(fmtDateShort(t.date))}</span><div style="flex:1;"><div style="font-weight:700;">${esc(_disLabel(t.cowId))}</div>${t.memo ? `<div style="font-size:11px;color:var(--muted);">${esc(t.memo)}</div>` : ''}</div></div>`).join('')}</div>` : ''}`;
     }).join('') : '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;">この年の治療記録はありません</div>'}
-    <div style="font-size:10px;color:var(--muted);margin-top:8px;">※ 薬品管理ツールで記録した治療から集計しています（記録・修正は💊薬品・治療タブで）。</div>`;
+    <div style="font-size:10px;color:var(--muted);margin-top:8px;">※ 「薬品・治療」タブの治療の記録から集計しています。</div>`;
 }
 
 // ===== 💊 薬代（薬品管理の出納帳 × 薬の値段） =====
@@ -10882,7 +10897,7 @@ function renderDrugCost(el, Y) {
   const S = _dcState;
   if (!_vetData && S.scope !== 'pay') {
     try { startVetSync(); } catch (e) {}
-    el.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:30px 0;">薬品管理のデータを読み込み中です…</div>';
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:30px 0;">薬のデータを読み込み中です…</div>';
     return;
   }
   const rows = _dcRows(S.scope);
@@ -10961,7 +10976,7 @@ function renderDrugCost(el, Y) {
       <div style="font-size:10px;color:var(--muted);margin-top:6px;">金額を入れて、ほかの所をタップすると保存されます。✕は一覧から外すだけで、入れた金額は消えません。</div>
     </div>`;
   }
-  const scopeNote = { pay: '通帳の振込額（会社ごとに月の合計を入れたもの）', own: '自分の牛に使った薬と、廃棄した薬', other: 'ほかの農場の牛への処置と、置き薬で渡した薬', buy: '薬品管理で入庫した薬（仕入れた金額）' }[S.scope];
+  const scopeNote = { pay: '通帳の振込額（会社ごとに月の合計を入れたもの）', own: '自分の牛に使った薬と、廃棄した薬', other: 'ほかの農場の牛への処置と、置き薬で渡した薬', buy: '「薬品・治療」タブの在庫で入荷した薬（仕入れた金額）' }[S.scope];
   const payMonths = isPay ? new Set(cur.map(r => r.date.slice(5, 7))).size : 0;
   const months = isPay ? Math.max(1, payMonths) : Y === thisY ? +today().slice(5, 7) : 12;
   el.innerHTML = `
@@ -10995,8 +11010,8 @@ function renderDrugCost(el, Y) {
     ${npL.length ? `<div class="ann-card" style="margin-top:12px;border-left:3px solid var(--warn);">
       <div style="font-weight:700;font-size:12px;color:var(--warn);margin-bottom:4px;">⚠ 値段が入っていない薬（${Y}年の分は0円で数えています）</div>
       <div style="font-size:12px;">${npL.map(([n, c]) => `${esc(n)}（${c}回）`).join('、')}</div>
-      <div style="font-size:10px;color:var(--muted);margin-top:4px;">薬品管理の💊薬品タブで、その薬の「値段」を入れると、ここに入ります。</div></div>` : ''}
-    <div style="font-size:10px;color:var(--muted);margin-top:8px;">${isPay ? '※ 通帳の振込額は、入れた月の分として数えています。年は1月〜12月です。' : `※ 薬品管理の出納帳（入出庫）と、薬品に入れた「1本(瓶)あたりの値段」から計算しています。値段は今の値段で、前の年の分も同じ値段で数えています。年は1月〜12月です。`}</div>`;
+      <div style="font-size:10px;color:var(--muted);margin-top:4px;">「薬品・治療」タブの📦在庫で、その薬の「値段」を入れると、ここに入ります。</div></div>` : ''}
+    <div style="font-size:10px;color:var(--muted);margin-top:8px;">${isPay ? '※ 通帳の振込額は、入れた月の分として数えています。年は1月〜12月です。' : `※ 薬の出納帳（入出庫）と、薬品に入れた「1本(瓶)あたりの値段」から計算しています。値段は今の値段で、前の年の分も同じ値段で数えています。年は1月〜12月です。`}</div>`;
 }
 
 // ===== 💡 アドバイザー（記録から課題を見つけて、改善策を出す） =====
@@ -12616,7 +12631,6 @@ function renderHerdList() {
 }
 
 // ===== 💊 薬品管理ツールとの連携（読み取り専用：vet/〈UID〉 を読むだけで書き込まない） =====
-const VET_TOOL_URL = 'https://obara-farm.github.io/vet-inventory/';
 // ===== 予定（タスク）を済みにしたら、薬品管理の処置記録にも入れる =====
 // ルール：{ id, kw:'CIDR挿入|CIDR交換', not:'PGレスキュー', items:[{drugId, qty}], auto:false, off:false }
 let _vetRules = null;
@@ -12651,7 +12665,7 @@ const VET_RULE_SUGGEST = [
   { kw: '胚移植|採卵|受精卵回収', drug: /塩プロ|塩酸プロカイン|プロカイン/, qty: 5 },   // 移植・採卵のときの麻酔（量はその場で直せる）
 ];
 function vetSuggestRules() {
-  if (!_vetData) { alert('薬品管理のデータを読み込み中です。少し待ってからもう一度押してください'); try { startVetSync(); } catch (e) {} return; }
+  if (!_vetData) { alert('薬のデータを読み込み中です。少し待ってからもう一度押してください'); try { startVetSync(); } catch (e) {} return; }
   _vetRulesLoad();
   const dr = Object.entries(_vetData.drugs || {});
   let added = 0; const miss = [];
@@ -12663,7 +12677,7 @@ function vetSuggestRules() {
     added++;
   });
   _vetRulesSave(); renderVetRules();
-  alert(`${added}件のルールを作りました。` + (miss.length ? `\n薬品管理に見つからなかった薬：${miss.join('、')}（必要なら手で追加してください）` : '') + '\n薬と量が合っているか確認してください');
+  alert(`${added}件のルールを作りました。` + (miss.length ? `\n薬品リストに見つからなかった薬：${miss.join('、')}（必要なら手で追加してください）` : '') + '\n薬と量が合っているか確認してください');
 }
 function openVetRules() {
   _vetRulesLoad();
@@ -12678,7 +12692,7 @@ function _vetUnit(id) { const d = _vetData && _vetData.drugs && _vetData.drugs[i
 function renderVetRules() {
   const box = document.getElementById('vetrules-body'); if (!box) return;
   _vetRulesLoad();
-  if (!_vetData) { box.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:10px 0;">薬品管理のデータを読み込み中…</div>'; setTimeout(() => { if (document.getElementById('modal-vetrules').classList.contains('open')) renderVetRules(); }, 1200); return; }
+  if (!_vetData) { box.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:10px 0;">薬のデータを読み込み中…</div>'; setTimeout(() => { if (document.getElementById('modal-vetrules').classList.contains('open')) renderVetRules(); }, 1200); return; }
   const rows = _vetRules.map((r, i) => `
     <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;${r.off ? 'opacity:.5;' : ''}">
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
@@ -12768,7 +12782,7 @@ function stampDoneTasks() {
     if (prev.has(t.id) && !t.done) delete t.vetSkip;   // 未完了に戻したら、次に済みにしたときまた聞く
     if (prev.has(t.id) && !t.done && (t.vetTreatIds || []).length) {
       const ids = t.vetTreatIds; delete t.vetTreatIds;
-      setTimeout(() => { if (confirm(`「${t.action}」を未完了に戻しました。\n薬品管理に入れた処置記録（${ids.length}件）も消しますか？`)) vetDeleteTreats(ids); }, 50);
+      setTimeout(() => { if (confirm(`「${t.action}」を未完了に戻しました。\n治療の記録に入れた処置（${ids.length}件）も消しますか？`)) vetDeleteTreats(ids); }, 50);
     }
     if (prev.has(t.id) && !t.done && (t.vfTxIds || []).length) {   // ★ 版0378：子牛の予定から入れた治療の記録
       const ids = t.vfTxIds; delete t.vfTxIds;
@@ -12846,7 +12860,7 @@ function showVetAutoSheet() {
   const sig = _vetQSig(_vetQueue[0]);
   const group = _vetQueue.filter(q => _vetQSig(q) === sig);
   window._vetGroup = group;
-  const dn = id => (_vetData.drugs[id] && _vetData.drugs[id].name) || '（薬品管理に無い薬）';
+  const dn = id => (_vetData.drugs[id] && _vetData.drugs[id].name) || '（薬品リストに無い薬）';
   const rest = _vetQueue.length - group.length;
   document.getElementById('vetauto-body').innerHTML = `
     <div style="font-size:14px;font-weight:800;margin-bottom:6px;">${_stEsc(group[0].task.action)}</div>
@@ -12865,7 +12879,7 @@ function showVetAutoSheet() {
         <div style="display:flex;align-items:center;gap:6px;margin-top:6px;"><span>病名</span><select id="va-dis" style="flex:1;font-size:13px;">${_vetDiseaseOpts(def)}</select></div>
         <div style="color:var(--muted);font-size:11px;">この牛は治療（病名つき）として記録します。それ以外の牛は繁殖処置のままです</div></div>`;
     })()}
-    <div style="font-size:11px;color:var(--muted);margin:4px 0 12px;">処置日：${fmtDate(_vetDateFor(group[0].task))}・薬品管理の在庫も減ります${rest ? `（このあと別の処置があと${rest}件）` : ''}</div>
+    <div style="font-size:11px;color:var(--muted);margin:4px 0 12px;">処置日：${fmtDate(_vetDateFor(group[0].task))}・薬の在庫も減ります${rest ? `（このあと別の処置があと${rest}件）` : ''}</div>
     <label class="va-lbl" style="font-size:12px;color:var(--muted);margin-bottom:12px!important;"><input type="checkbox" id="va-always">次からこの処置は確認しないで記録する</label>
     <div style="display:flex;gap:8px;">
       <button type="button" class="btn btn-secondary" style="flex:1;" onclick="vetAutoSkip()">記録しない</button>
@@ -12919,7 +12933,7 @@ function vetAutoOk() {
 function vetWriteTreats(list, quiet) {
   const db = window._fbDb, U = (window._DATA_PATH && window._VET_PATH);
   if (!list.length) { save(); return; }
-  if (!db || !U || !_vetData) { alert('薬品管理につながっていないため記録できませんでした（ネットにつながってから、薬品管理で入力してください）'); return; }
+  if (!db || !U || !_vetData) { alert('ネットにつながっていないため、治療の記録に入れられませんでした（つながってから「薬品・治療」タブで入れてください）'); return; }
   const updates = {}; let n = 0;
   list.forEach(q => {
     const t = q.task, date = _vetDateFor(t), kind = _vetKindFor(t);
@@ -12958,10 +12972,10 @@ function vetWriteTreats(list, quiet) {
   save();
   try { _rbTreat(updates); } catch (e) {}
   db.ref(window._VET_PATH).update(updates).then(() => {
-    _vetToast(`💊 薬品管理に${n}件記録しました`, list);
+    _vetToast(`💊 治療の記録に${n}件入れました`, list);
   }).catch(e => {
     list.forEach(q => { delete q.task.vetTreatIds; }); save();
-    alert('薬品管理への記録に失敗しました：' + (e && e.message || e));
+    alert('治療の記録に入れられませんでした：' + (e && e.message || e));
   });
 }
 function vetDeleteTreats(ids) {
@@ -13003,7 +13017,7 @@ function startVetSync() {
     _vetSyncStarted = true;
     db.ref(VP).on('value', snap => {
       const d = snap.val() || {};
-      _vetData = { drugs: d.drugs || {}, treatments: d.treatments || {}, movements: d.movements || {}, meta: d.meta || {} };
+      _vetData = { ...d, drugs: d.drugs || {}, treatments: d.treatments || {}, movements: d.movements || {}, meta: d.meta || {}, adhoc: d.adhoc || {} };   // ★ 版0503：往診先の牛（adhoc）を読み落としていて、登録した牛が開き直すと出なくなっていた
       window._vetLoaded = true;
       try { if (_vfOn()) { _vfApplyFP(); _vfSeedDrugs(); } } catch (e) {}
       // 開いている画面だけ描き直す（データは書き換えない）
@@ -13068,7 +13082,7 @@ function vetTreatmentsFor(cowId) {
 function _vetSig(t) { return [String(t.cowId || '').toLowerCase(), _normYMD(t.date), t.kubun || '', t.complaint || '', (t.drugs || []).map(x => x.drugId + ':' + (+x.qty || 0)).sort().join(',')].join('|'); }
 function _vetDupIds(list) { const seen = new Set(), dup = new Set(); (list || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id))).forEach(t => { const k = _vetSig(t); if (seen.has(k)) dup.add(t.id); else seen.add(k); }); return dup; }
 async function deleteVetDup(id, back) {
-  if (!await appConfirm('同じ日に同じ治療が2つ入っています。重なっている分（この1つ）を消しますか？\n（薬品管理の記録からも消えます。もう1つは残ります）')) return;
+  if (!await appConfirm('同じ日に同じ治療が2つ入っています。重なっている分（この1つ）を消しますか？\n（もう1つは残ります）')) return;
   if (_vfWrite({ ['treatments/' + id]: null })) { try { if (_vetData && _vetData.treatments) delete _vetData.treatments[id]; } catch (e) {} appAlert('重なっていた治療の記録を1つ消しました'); try { back && back(); } catch (e) {} }
 }
 // 治療1件をストーリーのカードにする
@@ -13096,7 +13110,7 @@ function vetStoryItem(t, dup) {
     ...(dup ? { badge: ['⚠ 重なり', '#fbbf24', 'rgba(251,191,36,.12)'] } : {}),
     acts: [...(dup ? [`<button class="st-act del" onclick="deleteVetDup('${_stEsc(t.id)}', ${dup === 'calf' ? `()=>showCalfStory(window._lastCalfStoryId)` : `()=>showCowDetail('${_stEsc(t.cowId)}')`})">🗑 重なっている分を消す</button>`] : []),
       ...(_vfOn() ? [`<button class="st-act" onclick="storyEditTreat('${_stEsc(t.id)}')">✏️ この記録を直す</button>`] : []),
-      `<button class="st-act" onclick="openVetTab('${_stEsc(t.cowId)}')">💊 ${_vfOn() ? '薬の記録を開く' : '薬品管理で見る・直す'}</button>`] };
+      `<button class="st-act" onclick="openVetTab('${_stEsc(t.cowId)}')">💊 ${_vfOn() ? '薬の記録を開く' : '薬の記録を開く'}</button>`] };
 }
 /* ★ 版0470：牛・子牛のページの治療の行から、その記録をそのまま開いて直せるようにした。
    前は「薬の記録を開く」で治療の画面に飛ぶだけで、📋 最近の記録 から探し直す必要があった */
@@ -13123,7 +13137,7 @@ function getVetWithdrawalMap() {
   const todayStr = today();
   const byNat = {};
   cows.forEach(c => { if (c.nationalId) byNat[String(c.nationalId)] = c.id; });
-  (typeof calves !== 'undefined' ? calves : []).forEach(c => { if (c.nationalId && c.earTagId) byNat[String(c.nationalId)] = c.earTagId; });
+  (typeof calves !== 'undefined' ? calves : []).forEach(c => { if (c.nationalId && c.earTagId) byNat[String(c.nationalId)] = c.earTagId; if (c.id && c.earTagId) byNat[String(c.id)] = c.earTagId; });   // ★ 版0503：耳標が付く前の治療の休薬も、耳標に付ける
   Object.values(_vetData.treatments).forEach(t => {
     if (t && _vfIsExt(t)) return;   // ★ 版0369：外部の牛（ほかの農家の牛）は、うちの牛の休薬に入れない（番号が同じ牛がいてもまちがえない）
     const end = vetMeatEnd(t);
@@ -13419,7 +13433,7 @@ function buildCowMedHTML(cowId) {
   const esc = _stEsc;
   if (!_vetData) {
     startVetSync();
-    return `<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;">薬品管理のデータを読み込み中です…<br><span style="font-size:11px;">（オフラインのときは表示できません）</span></div>`;
+    return `<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;">薬のデータを読み込み中です…<br><span style="font-size:11px;">（オフラインのときは表示できません）</span></div>`;
   }
   const list = vetTreatmentsFor(cowId);
   const todayStr = today();
@@ -13446,12 +13460,12 @@ function buildCowMedHTML(cowId) {
   }).join('');
   return `${banner}
     <div style="display:flex;gap:6px;margin-bottom:10px;">
-      <button class="st-act" style="flex:1;" onclick="openVetTab('${esc(cowId)}')">💊 ${_vfOn() ? 'この牛の投薬を記録' : '薬品管理で治療を記録'}</button>
+      <button class="st-act" style="flex:1;" onclick="openVetTab('${esc(cowId)}')">💊 ${_vfOn() ? 'この牛の投薬を記録' : 'この牛の投薬を記録'}</button>
     </div>
     ${list.length ? `<div class="herd-wrap"><table class="st-table">
       <thead><tr><th>日付</th><th>病名・内容</th><th>投薬</th><th>休薬</th></tr></thead>
       <tbody>${rows}</tbody></table></div>` : '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;">治療・投薬の記録はありません</div>'}
-    <div style="font-size:10px;color:var(--muted);margin-top:6px;">${_vfOn() ? '※ 「薬品・治療」タブの薬の記録を表示しています' : '※ 薬品管理ツールの記録を表示しています（編集は薬品管理タブで）'}</div>`;
+    <div style="font-size:10px;color:var(--muted);margin-top:6px;">${_vfOn() ? '※ 「薬品・治療」タブの薬の記録を表示しています' : '※ 「薬品・治療」タブの薬の記録を表示しています'}</div>`;
 }
 
 // 成績画面などに出す休薬中サマリー
@@ -14558,7 +14572,7 @@ function vtPxDel(i) {
   if (!_vfWrite({ ['meta/vtPresetX/' + code]: Object.assign({}, X, { add, hide }) })) return; _vfSnap(); renderFarmVet();
 }
 async function vtPxResetAll() { const F = _vfF, code = F.vtCode; if (!code) return;
-  if (!(await appConfirm(`「${_vtDzName(code, _vtLargeOf(code)) || code}」のよく使う薬のリストを初期に戻しますか？\n足した薬・外した薬・「はじめから入れる」の設定が消えて、前の薬品管理ツールと同じ最初の状態になります。\n（これまでの治療の記録はそのまま）`, { ok: '初期に戻す', danger: false }))) return;
+  if (!(await appConfirm(`「${_vtDzName(code, _vtLargeOf(code)) || code}」のよく使う薬のリストを初期に戻しますか？\n足した薬・外した薬・「はじめから入れる」の設定が消えて、最初の状態になります。\n（これまでの治療の記録はそのまま）`, { ok: '初期に戻す', danger: false }))) return;
   if (!_vfWrite({ ['meta/vtPresetX/' + code]: null })) return; _vfSnap(); F.vtDefKey = ''; F.items = (F.items || []).filter(it => !it.fromVt); _vtApplyDefaults(); renderFarmVet(); }
 function vtPxReset() { const code = _vfF.vtCode; const X = _vtPX(code); if (!(X.hide || []).length) return; _vfWrite({ ['meta/vtPresetX/' + code]: Object.assign({}, X, { hide: [] }) }); _vfSnap(); renderFarmVet(); }
 function _vtPresetHTML() {
@@ -14663,7 +14677,7 @@ function vtAbxGuide(all) {
 }
 // ===== 📄 カルテ印刷（版0362：薬品管理ツールの「家畜診療簿」と同じ様式） =====
 function _vtAllAnimals() {
-  const cf = (typeof calves !== 'undefined' ? calves : []).filter(c => c && (c.earTagId || c.nationalId)).map(c => ({ id: c.earTagId || c.id, internalId: c.id, name: c.name || '', nationalId: c.nationalId || '', dob: c.birthDate || c.dob || '', breed: c.breed || '', sex: c.sex || '', isCalf: true }));
+  const cf = (typeof calves !== 'undefined' ? calves : []).filter(c => c && c.id).map(c => ({ id: c.earTagId || c.id, internalId: c.id, name: c.name || '', nationalId: c.nationalId || '', dob: c.birthDate || c.dob || '', breed: c.breed || '', sex: c.sex || '', isCalf: true }));
   const ex = (typeof _vtExtList === 'function' ? _vtExtList() : []).map(a => ({ ...a, isAdhoc: true }));
   return [...cows, ...cf, ...ex];
 }
@@ -14701,7 +14715,7 @@ function _vtPrintKarteFrom(cowId, checkedIds) {   // 薬品管理ツールの pr
   const drugs = _vfData().drugs || {}, treatments = _vfData().treatments || {};
   if (!cowId) { alert('牛を選択してください'); return; }
   const all = _vtAllAnimals();
-  const cow = all.find(c => c.id === cowId);
+  const cow = all.find(c => c.id === cowId) || all.find(c => c.internalId === cowId || (c.nationalId && c.nationalId === cowId));
   // 名号＝個体識別番号の下4桁
   const meigo = cow?.nationalId ? cow.nationalId.slice(-4) : cowId;
   const isCalf = !cows.find(c => c.id === cowId);
@@ -16226,7 +16240,7 @@ function vfDrugChg() {
 function _vfWho() {
   const F = _vfF || {}, ids = F.multi && F.multi.length > 1 ? F.multi.map(x => String(x).split(/\s/)[0]) : [String(F.cow || '').split(/\s/)[0]].filter(Boolean);
   if (!ids.length) return '';
-  const kinds = new Set(ids.map(id => cows.some(c => c.id === id) ? 'cow' : (typeof calves !== 'undefined' && calves.some(c => c.earTagId === id)) ? 'calf' : ''));
+  const kinds = new Set(ids.map(id => cows.some(c => c.id === id) ? 'cow' : (typeof calves !== 'undefined' && calves.some(c => c.earTagId === id || c.id === id || (c.nationalId && c.nationalId === id))) ? 'calf' : ''));   // ★ 版0503：耳標のまだない子牛も子牛とみる
   return kinds.size === 1 ? [...kinds][0] : '';
 }
 function _vfDzList() { const w = _vfWho(), k = (_vfF && _vfF.kubun) || '治療'; return VF_DZ.filter(z => (z.k || '治療') === k && (!z.who || !w || z.who === w)); }
@@ -16739,7 +16753,7 @@ function _vfCowHead() {
   if (F.multi && F.multi.length > 1) return `<div style="background:#0d2a1a;border:1px solid var(--accent2);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px;"><b style="font-size:16px;">${F.multi.length}頭</b>に同じ治療・投薬を記録します<div style="font-size:12px;color:var(--muted);margin-top:2px;">${F.multi.map(E).join('・')}</div><button type="button" class="st-act" style="margin-top:6px;" onclick="_vfSnap();_vfF.multi=null;renderFarmVet()">1頭ずつにする</button></div><input id="vf-cow" type="hidden" value="${E(F.cow)}">`;
   const a = F.cow ? _vfAnimal(F.cow) : null;
   if (a) {
-    const isCow = cows.some(c => c.id === a.id), id = isCow ? a.id : a.earTagId, mo = a.dob ? Math.floor(diffDays(td, a.dob) / 30.44) : null;
+    const isCow = cows.some(c => c.id === a.id), id = isCow ? a.id : (a.earTagId || a.nationalId || `耳標なし${a.damId ? `（${a.damId}の子）` : ''}`), mo = a.dob ? Math.floor(diffDays(td, a.dob) / 30.44) : null;
     const age = a.dob ? (mo < 1 ? `生後${diffDays(td, a.dob)}日` : !isCow ? `生後${mo}カ月` : mo < 24 ? `生後${mo}か月` : `${Math.floor(mo / 12)}歳`) : '';
     const sub = [isCow ? '親牛' : '子牛', a.breed, a.sex === 'male' || a.sex === '雄' || a.sex === 'オス' ? 'オス' : a.sex ? 'メス' : '', age].filter(Boolean).join('・');
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:12px;margin-bottom:6px;">
@@ -16752,9 +16766,7 @@ function renderFarmVet(cowId) {
   if (_vfF && _vfF.dayEd) (_vfF.items || []).forEach(it => { if (_vfF.dayEd[it.drugId]) it.days = _vfF.dayEd[it.drugId]; });   // ★ 版0420
   _vfHasC = null; window._vfRecShown = null;
   const box = document.getElementById('farm-vet'); if (!box) return;
-  const fr = document.getElementById('vet-frame'); if (fr) fr.style.display = 'none';
   const t = document.getElementById('vet-page-title'); if (t) t.textContent = '💉 治療・投薬';
-  const l = document.getElementById('vet-page-extlink'); if (l) l.style.display = 'none';
   const h = document.getElementById('vet-cow-hint'); if (h) h.innerHTML = '';
   if (!_vfF) _vfF = _vfBlank();
   if (cowId) { _vfF.cow = String(cowId); _vfF.wt = ''; }
@@ -16858,7 +16870,7 @@ function renderFarmVet(cowId) {
 function openDrugExport() {
   const D = (_vetData && _vetData.drugs) || {};
   const L = Object.values(D).filter(d => d && d.name).sort((a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'ja') || String(a.name).localeCompare(String(b.name), 'ja'));
-  if (!L.length) { appAlert('薬品管理ツールの薬が読み込めていません。少し待ってから、もう一度押してください。'); return; }
+  if (!L.length) { appAlert('薬のデータが読み込めていません。少し待ってから、もう一度押してください。'); return; }
   const rg = r => r ? ['geki:劇', 'doku:毒', 'shitei:指定', 'yoshiji:要指示', 'kijun:基準'].filter(x => r[x.split(':')[0]]).map(x => x.split(':')[1]).join('/') : '';
   const cl = v => String(v == null ? '' : v).replace(/[\t\n\r]+/g, ' ').trim();
   const txt = ['薬品名\t分類\t単位\tmL/kg\t経路\t休薬食肉\t規制\t抗菌系統\t効能\t用法'].concat(L.map(d => [d.name, d.category, d.unit, d.dosePerKg || '', d.route, d.wdMeat || 0, rg(d.regulation), d.abxSystem, d.indication, d.usage].map(cl).join('\t'))).join('\n');
@@ -17156,7 +17168,6 @@ function _vsLevel(d, st) { return st < 0 ? 'neg' : st === 0 ? 'out' : (+d.thresh
 function _vsLowList() { try { const D = _vfData().drugs || {}; return Object.entries(D).filter(([id, d]) => d && !d.archived && !d.hidden && (+d.threshold > 0) && ['low', 'out'].includes(_vsLevel(d, _vsStock(id))));   /* 要発注のめやすを入れた薬だけお知らせ（マイナスは入荷の入れもれなので出さない） */ } catch (e) { return []; } }
 function renderVetStock() {
   const box = document.getElementById('farm-vet'); if (!box) return;
-  const fr = document.getElementById('vet-frame'); if (fr) fr.style.display = 'none';
   const hint = document.getElementById('vet-cow-hint'); if (hint) hint.innerHTML = '';
   const t0 = document.getElementById('vet-page-title'); if (t0) t0.textContent = '💊 薬品・治療';
   if (!window._vetLoaded) { box.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">薬のデータを読み込んでいます…</div>'; setTimeout(() => { if (_vfMode === 'stock' && document.getElementById('page-vet')?.classList.contains('active')) renderVetStock(); }, 800); return; }
@@ -17620,7 +17631,42 @@ async function vsDelDrug(id) {
   document.getElementById('vsd-modal')?.remove(); document.getElementById('vs-modal')?.remove(); renderVetStock();
 }
 
-// 薬品タブ（薬品管理ツールをそのまま埋め込む）
+// ★ 版0503：前の薬品管理ツールは、往診先の牛と農家の一覧を「その端末の中」だけに保存していた。
+//   残っていれば、1頭ずつクラウド（vet/…/adhoc）に写す。もうある牛は空の欄だけ埋め、写した印（meta/oldAdhoc）を残して、あとで消した牛が戻らないようにする
+function vetImportDeviceOnce() {
+  if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara') || !_vfClinic() || !window._vetLoaded || !window._fbDb || window._tabStopped) return 0;
+  const P = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const A = P('vetAdhocAnimals').filter(a => a && a.id), F = P('vetFarms').filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
+  const base = typeof FARM_DAM_IDS !== 'undefined' && FARM_DAM_IDS && Object.keys(FARM_DAM_IDS).length > 0;
+  const done = (_vfData().meta || {}).oldAdhoc || {}, up = {}, FL = ['name', 'nationalId', 'dob', 'breed', 'sex']; let n = 0;
+  A.forEach(a => {
+    const id = String(a.id).trim(), farm = String(a.farm || '').trim() || '農家未設定', key = 'o_' + Array.from(new TextEncoder().encode(farm + '|' + id)).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (done[key] || up['meta/oldAdhoc/' + key] || (!base && !('sex' in a))) return;   // 基礎データから写しただけの牛は、基礎データを読んでから見くらべる
+    const ex = _vtExtList().find(x => x.id === id && x.farm === farm), add = {};
+    FL.forEach(k => { const v = String(a[k] || '').trim(); if (v && !(ex && ex[k])) add[k] = v; });
+    if (ex) { if (Object.keys(add).length) { up['adhoc/' + (ex.key || key)] = Object.assign({ id, farm }, ...FL.map(k => ({ [k]: ex[k] || '' })), add); n++; } }
+    else { const fid = _vtAllAnimals().some(x => x.id === id) ? id + '_' + key.slice(-4) : id; up['adhoc/' + key] = Object.assign({ id: fid, farm, name: '', nationalId: '', dob: '', breed: '', sex: '' }, add); n++; }
+    up['meta/oldAdhoc/' + key] = today();
+  });
+  if (Object.keys(up).length) _vfWrite(up);
+  const have = new Set(_vtFarms()), nf = F.filter(x => !have.has(x));
+  if (nf.length) window._fbDb.ref(window._VET_PATH + '/meta/vetFarms').transaction(c => { const L = Array.isArray(c) ? c.slice() : Object.values(c || {}); nf.forEach(x => { if (!L.includes(x)) L.push(x); }); return L; }).catch(() => {});
+  return n;
+}
+// ★ 版0503：治療・薬・在庫の記録も、1日1回クラウドに控えを取る（8日分）。これまで毎日のバックアップに入っていなかった
+async function runVetBackup() {
+  const R0 = window._dbRef, V = _vetData; if (!R0 || !window._vetLoaded || !V || window._tabStopped) return false;
+  const n = { t: Object.keys(V.treatments).length, m: Object.keys(V.movements).length, d: Object.keys(V.drugs).length }; if (!n.t && !n.m && !n.d) return false;   // 空の中身は控えにしない
+  const root = R0.root.child('backups/' + R0.key), day = today();
+  if ((await root.child('_vet_' + day + '/n').once('value')).val()) return false;   // 今日の控えがあれば上書きしない
+  await root.child('_vet_' + day).set({ n, at: new Date().toISOString(), v: JSON.stringify(V) });
+  for (let i = 9; i <= 20; i++) {   // 古い控えを消す。今日の件数が前より大きく減っているときは、消さずに残す
+    const r = root.child('_vet_' + addDays(day, -i)), o = (await r.child('n').once('value')).val();
+    if (o && n.t >= (o.t || 0) * 0.9 && n.m >= (o.m || 0) * 0.9 && n.d >= (o.d || 0) * 0.9) await r.remove();
+  }
+  return true;
+}
+// 薬品・治療タブ
 function openVetTab(cowId) {
   if (cowId) {
     const mc = document.getElementById('modal-cow');
@@ -17630,24 +17676,8 @@ function openVetTab(cowId) {
   startVetSync();
   const mh = document.getElementById('vet-mode'); if (mh) mh.innerHTML = _vfModeHTML();
   if (_vfClinic() && _vfMode === 'stock' && !cowId) { renderVetStock(); return; }   // ★ 版0358：在庫（繁殖管理の中で見る・入荷を入れる）
-  if (_vfOn() && !(_vfClinic() && _vfMode === 'tool')) { if (_vfClinic() && _vfMode === 'stock') { _vfMode = 'treat'; const mh2 = document.getElementById('vet-mode'); if (mh2) mh2.innerHTML = _vfModeHTML(); } renderFarmVet(cowId); return; }   // 繁殖管理の中で薬を記録する（小原農場は切り替えで薬品管理も開ける）
-  { const b = document.getElementById('farm-vet'); if (b) b.innerHTML = ''; const fr0 = document.getElementById('vet-frame'); if (fr0) fr0.style.display = ''; const t0 = document.getElementById('vet-page-title'); if (t0) t0.textContent = '💊 薬品管理'; const l0 = document.getElementById('vet-page-extlink'); if (l0) l0.style.display = ''; }
-  renderVetSummary();
-  const fr = document.getElementById('vet-frame');
-  // 牛が決まっているときは、薬品管理の処置登録をその牛を選んだ状態で開く
-  if (fr && cowId) {
-    if (fr.src && fr.dataset.loaded === '1') {
-      try { fr.contentWindow.postMessage({ type: 'vet-open-treat', cowId: String(cowId) }, location.origin); } catch (e) {}
-    } else {
-      if (!fr.dataset.hooked) { fr.dataset.hooked = '1'; fr.addEventListener('load', () => { fr.dataset.loaded = '1'; }); }
-      fr.src = VET_TOOL_URL + '#treat=' + encodeURIComponent(cowId);
-    }
-  } else if (fr && !fr.src) {
-    fr.addEventListener('load', () => { fr.dataset.loaded = '1'; }); fr.dataset.hooked = '1';
-    fr.src = VET_TOOL_URL;
-  }
-  const hint = document.getElementById('vet-cow-hint');
-  if (hint) hint.innerHTML = cowId ? `<div style="background:#0a1a2a;border:1px solid var(--info);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12px;">📝 <b>${_stEsc(cowId)} ${_stEsc(cowDisplayName(cowId) || '')}</b> の治療を、下の薬品管理で記録してください</div>` : '';
+  if (_vfClinic() && _vfMode === 'stock') { _vfMode = 'treat'; const mh2 = document.getElementById('vet-mode'); if (mh2) mh2.innerHTML = _vfModeHTML(); }
+  renderFarmVet(cowId);
 }
 
 // ===== 子牛の性別（去勢）と除角の表示 =====
@@ -19683,6 +19713,15 @@ async function bulkRestoreScan() {
   if (!days.length) return null;
   const mx = Math.max(...days.map(x => x.n)), day = days.find(x => x.n >= mx * 0.95).d;   // 減る前の日のうち、いちばん新しい日
   const all = {}; for (const k of ['cows', 'calves', 'calvingRecords', 'retiredCows', 'insemBookRecords', 'miscarriageRecords', 'transferBook', 'collectionRecordsNew', 'semenInventory', 'embryoInventory', 'fatteningRecords', 'tasks']) { try { const v = P((await db.ref(`backups/${key}/${day}/${k}`).once('value')).val()); all[k] = Array.isArray(v) ? v : []; } catch (e) { all[k] = []; } }
+  // ★ 版0501：減る前の日を土台にして、それより新しい日の控えに同じ記録があれば新しい方の中身を使う。空の欄は、入っている日の値で埋める（前は土台の日の古い中身のまま戻していた）
+  for (const x of days.filter(x => x.d > day).sort((a, b) => a.d.localeCompare(b.d))) for (const k of Object.keys(all)) {
+    if (!all[k].length) continue; let v = null; try { v = P((await db.ref(`backups/${key}/${x.d}/${k}`).once('value')).val()); } catch (e) {} if (!Array.isArray(v)) continue;
+    const by = new Map(v.filter(o => o && o.id != null).map(o => [String(o.id), o]));
+    all[k] = all[k].map(o => { const w = o && o.id != null && by.get(String(o.id)); if (!w) return o; const z = { ...w }; Object.keys(o).forEach(f => { if ((z[f] === undefined || z[f] === null || z[f] === '') && o[f] !== undefined && o[f] !== null && o[f] !== '' && !Array.isArray(o[f])) { if (k === 'insemBookRecords' && ['n', 'q'].includes(f)) z[f] = o[f]; } }); return z; }); }
+  { let T = {}; try { T = JSON.parse(_store.getItem('delMarks') || '{}') || {}; } catch (e) {}   // 番号が空の行は、前の日の控えからも探す（自分で消した番号は戻さない）
+    const L = all.insemBookRecords, lack = () => L.some(r => r && r.id && (!r.n || !r.q));
+    for (const x of days.filter(x => x.d < day)) { if (!lack()) break; let v = null; try { v = P((await db.ref(`backups/${key}/${x.d}/insemBookRecords`).once('value')).val()); } catch (e) {} if (!Array.isArray(v)) continue;
+      const by = new Map(v.filter(o => o && o.id).map(o => [o.id, o])); L.forEach(r => { const o = r && r.id && by.get(r.id); if (!o) return; ['n', 'q'].forEach(f => { if (!r[f] && o[f] && !_ibCleared(T, o, f)) r[f] = o[f]; }); }); } }
   const ids = L => new Set((L || []).map(x => x && String(x.id))), nid = x => String((x && x.nationalId) || '').replace(/\D/g, '');
   const cowIds = ids(cows), calfIds = ids(calves), retIds = ids(retiredCows), nids = new Set([...cows, ...retiredCows, ...calves].map(nid).filter(x => x.length >= 9));
   const out = {};
@@ -25935,8 +25974,8 @@ async function syncOneInsemRecord(date, cowId, sire, addInventory) {
     if (opEl) {
       const domOp = opEl.value.trim();
       if (domOp) {
-        insemBookEdits[ekey] = insemBookEdits[ekey] || {};
-        insemBookEdits[ekey].op = domOp;
+        if (bookRec._src === 'dynamic') { const rr = insemBookRecords[bookRec._idx]; if (rr) rr.op = domOp; }   // ★ 版0501：「何番目の行」に付けると、並びが変わったとき別の行の術者になる
+        else { insemBookEdits[ekey] = insemBookEdits[ekey] || {}; insemBookEdits[ekey].op = domOp; }
       }
     }
     const edit = insemBookEdits[ekey] || {};
@@ -26291,27 +26330,41 @@ function syncInsemInventoryForRecord(recForInv) {
   return updated;
 }
 
+/* ★ 版0501：授精簿の画面を出したときの、行の並び（id）。画面を出したあとに同期などで並びが変わっても、見えている行と同じ行を直す */
+function _ibKeepIds() { try { ensureInsemIds(); } catch (e) {} window._ibIds = insemBookRecords.map(r => r && r.id); }
+function _ibNow(idx) {   // 画面の行番号 → 今の並びでの番号（消えていれば -1）
+  const id = window._ibIds && window._ibIds[idx]; if (id == null) return insemBookRecords[idx] ? +idx : -1;
+  if (insemBookRecords[idx] && insemBookRecords[idx].id === id) return +idx; return insemBookRecords.findIndex(r => r && r.id === id);
+}
+// 番号（n＝証明書No・q＝No.）を自分で入れた・消した印。印の無いまま空になったら、消えたとみなして元に戻す（_ibFillGuard・_syncKeepFilled）
+function _ibMark(r, f, v) { if (!r || !r.id || !['n', 'q'].includes(f)) return; const t = Date.now(), k = `FC|${r.id}|${f}`;
+  if (v) { r._ft = { ...(r._ft || {}), [f]: t }; return; }
+  try { const T = JSON.parse(_store.getItem('delMarks') || '{}') || {}; T[k] = t; _store.setItem('delMarks', JSON.stringify(T)); } catch (e) {} }
+const _ibFill = new Map();
+function _ibCleared(T, r, f) { const t = +T[`FC|${r.id}|${f}`] || 0; return t > 0 && t >= ((r._ft || {})[f] || 0); }
+function _ibFillGuard() {
+  let T = null; insemBookRecords.forEach(r => { if (!r || !r.id) return; const o = _ibFill.get(r.id) || {};
+    ['n', 'q'].forEach(f => { const v = String(r[f] || '').trim(); if (v) { o[f] = r[f]; if ((r._ft || {})[f]) o._ft = { ...(o._ft || {}), [f]: r._ft[f] }; return; } if (!o[f]) return;
+      if (!T) { try { T = JSON.parse(_store.getItem('delMarks') || '{}') || {}; } catch (e) { T = {}; } }
+      if (_ibCleared(T, { id: r.id, _ft: o._ft }, f)) { delete o[f]; return; }
+      r[f] = o[f]; if (o._ft) r._ft = { ...(r._ft || {}), ...o._ft }; try { _syncLostLog({ k: 'insemBookRecords', step: '空にしない', kept: 1, ids: [`${r.t} ${r.d} ${f}=${o[f]}`] }); } catch (e) {} });
+    _ibFill.set(r.id, o); });
+}
 function saveInsemBookRecord(src, idx) {
-  const dEl = document.getElementById('ib-d-' + src + idx);
+  // 打った欄だけを取り出す：画面に出したときの値から変わっていない欄・画面に無い欄は書かない（前は4つの欄を全部書いていたので、古い値や空で上書きしていた）
+  const tgt = window.event && window.event.target, typed = ids => { for (const id of ids) { const el = tgt && tgt.id === id ? tgt : document.getElementById(id); if (!el) continue; const v = String(el.value || '').trim(); if (v === String(el.defaultValue || '').trim()) continue; el.defaultValue = el.value; return v; } return undefined; };
+  const uiIdx = idx, dEl0 = typed(['ib-d-' + src + uiIdx]);
   if (src === 'dynamic') {
-    const rec = insemBookRecords[idx];
+    idx = _ibNow(uiIdx); const rec = insemBookRecords[idx];
     if (!rec) return;
-    if (dEl) rec.d = dEl.value || rec.d;
-    rec.n = (document.getElementById('ib-n-' + idx)?.value || '').trim();
-    rec.q = (document.getElementById('ib-q-' + idx)?.value || '').trim();
-    rec.m = (document.getElementById('ib-m-' + idx)?.value || '').trim();
-    rec.op = (document.getElementById('ib-op-dynamic' + idx)?.value || '').trim();
+    if (dEl0) rec.d = dEl0;
+    [['n', ['ib-n-' + uiIdx]], ['q', ['ib-q-' + uiIdx]], ['m', ['ib-m-' + uiIdx]], ['op', ['ib-op-dynamic' + uiIdx]]].forEach(([f, ids]) => { const v = typed(ids); if (v === undefined) return; rec[f] = v; _ibMark(rec, f, v); });
   } else {
     const key = src + '_' + idx;
     if (!insemBookEdits[key]) insemBookEdits[key] = {};
-    const baseRec = INSEM_BOOK_DATA[idx];
-    const recD = (insemBookEdits[key].d || (baseRec && baseRec.d) || '');
-    const recT = (baseRec && baseRec.t) || '';
-    if (dEl && dEl.value) insemBookEdits[key].d = dEl.value;
-    insemBookEdits[key].n = (document.getElementById('ib-n-' + src + idx)?.value || '').trim();
-    insemBookEdits[key].q = (document.getElementById('ib-q-' + src + idx)?.value || '').trim();
-    insemBookEdits[key].m = (document.getElementById('ib-m-' + src + idx)?.value || '').trim();
-    insemBookEdits[key].op = (document.getElementById('ib-op-' + recD + '-' + recT)?.value || '').trim();
+    const baseRec = INSEM_BOOK_DATA[idx], recT = (baseRec && baseRec.t) || '', recD = (baseRec && baseRec.d) || '';
+    if (dEl0) insemBookEdits[key].d = dEl0;
+    [['n', ['ib-n-' + src + idx]], ['q', ['ib-q-' + src + idx]], ['m', ['ib-m-' + src + idx]], ['op', ['ib-op-' + src + idx, 'ib-op-' + recD + '-' + recT]]].forEach(([f, ids]) => { const v = typed(ids); if (v !== undefined) insemBookEdits[key][f] = v; });
   }
   // ★どの欄を編集した場合でも、必ずここで保存（Firebase同期含む）を実行する。
   // 以前はtriggerField引数を呼び出し元が渡していなかったため、在庫連動が発生しないケースで
@@ -26684,6 +26737,7 @@ function jumpInsemMonth(ym){
   setTimeout(()=>{ el.style.boxShadow=old||''; }, 2000);
 }
 function renderInsemBook() {
+  _ibKeepIds();   // ★ 版0501
   try { if (!window._lotFixRun) { window._lotFixRun = true; fixLotEmbryoCollision(); } if (dedupeEtBookRows()) save(); } catch (e) { console.error('dedupeEtBook', e); }   // ★ 版0354：同期で重なった行が入ってきても、授精簿を開くたびに1つにする   // ★ 12/14：授精簿を開いたときも1回だけ確かめる
   // 年度オプションを動的生成（現在年度+1〜R5まで）
   const yearSel = document.getElementById('insembook-year');
@@ -31208,6 +31262,7 @@ function getDonorAIRecordsForCow(cowId, collectDate) {
 
 
 function toggleDonorAIFlag(src, idx) {
+  if (src === 'dynamic') { idx = _ibNow(idx); if (idx < 0) return; }   // ★ 版0501
   let rec, cowId, date;
   if (src === 'dynamic') {
     rec = insemBookRecords[idx];
@@ -31300,6 +31355,7 @@ function toggleDonorAIFlag(src, idx) {
 
 
 function deleteInsemRecord(src, idx) {
+  if (src === 'dynamic') { idx = _ibNow(idx); if (idx < 0) return; }   // ★ 版0501：並びが変わっていても、見えている行を消す
   var r;
   if (src === 'dynamic') {
     r = insemBookRecords[idx];
@@ -31483,7 +31539,7 @@ async function printSelectedEtCertsOtherFarm() {
   const checks = document.querySelectorAll('.et-cert-check:checked');
   if (!checks.length) { alert('移植証明書を印刷する行を選択してください（🧬チェックボックス）'); return; }
   _etCertPendingRecords = Array.from(checks).map(c => {
-    const src = c.dataset.src, idx = parseInt(c.dataset.idx);
+    const src = c.dataset.src, idx = _ckIdx(c);
     if (src === 'dynamic') return insemBookRecords[idx];
     return _certRow(src, idx);
   }).filter(Boolean).sort((a,b) => (a.d||'').localeCompare(b.d||''));
@@ -32034,7 +32090,7 @@ function printSelectedEtCerts() {
   // 選択行を日付昇順で収集
   const selected = Array.from(checks).map(c => {
     const src = c.dataset.src;
-    const idx = parseInt(c.dataset.idx);
+    const idx = _ckIdx(c);
     let r;
     if (src === 'dynamic') {
       r = insemBookRecords[idx];
@@ -33392,18 +33448,20 @@ function _certOK(kind) {
   if (!ok) appAlert(({ ai: '授精証明書', et: '移植証明書', egg: '受精卵証明書' })[kind] + 'は、獣医師か家畜人工授精師（受精卵は獣医師）でないと出せません。\nこの牧場の「⚙ 牧場の設定」では、免許がないことになっています。免許がある場合は、設定の「授精・移植のこと」を直してください。');
   return ok;
 }
+// 選んだ行：授精簿の画面のチェックは、画面を出したときの並び。証明書の画面から作ったチェック（data-now）は今の並び
+function _ckIdx(c) { const i = parseInt(c.dataset.idx); return c.dataset.src === 'dynamic' && c.dataset.now !== '1' ? _ibNow(i) : i; }
 function printSelectedCerts() {
   if (!_certOK('ai')) return;
   const checks = document.querySelectorAll('.insem-cert-check:checked');
   if (!checks.length) { alert('証明書を印刷する行を選択してください（📄チェックボックス）'); return; }
-  const _sel0 = Array.from(checks).map(c => ({ src: c.dataset.src, idx: parseInt(c.dataset.idx) }));
+  const _sel0 = Array.from(checks).map(c => ({ src: c.dataset.src, idx: _ckIdx(c) })).filter(o => o.idx >= 0);
   if (!_certGate(_sel0, printSelectedCerts)) return;   // ★ 版0498
   window._lastCertRows = _sel0;
 
   // 選択行を日付昇順で並び替え
   const selected = Array.from(checks).map(c => {
     const src = c.dataset.src;
-    const idx = parseInt(c.dataset.idx);
+    const idx = _ckIdx(c);
     const r = _certRow(src, idx);   // ★ 版0498：直した内容を必ず反映
     if (!r) return null;
 
@@ -35723,14 +35781,14 @@ async function _ccFindLostNos() {
   }
   return out;
 }
-async function ccRestoreLostNos() {
-  if (window._ccLostBusy) return; window._ccLostBusy = true;
+// ★ 版0501：消えていた分を1回だけ戻す（終わったら二度と動かない）
+async function ccFillLostOnce() {
+  if (!farmTargets || farmTargets._ccLost501 || !_ccBase()) return;
   try {
-    const no = JSON.parse(localStorage.getItem('_ccLostNo') || '[]'), L = (await _ccFindLostNos()).filter(x => !no.includes(x.q)); if (!L.length) return;
-    if (!await appConfirm(`印刷した証明書の控えには番号があるのに、授精簿では「証明書No」が空の行が${L.length}件あります。\n控えと同じ番号を授精簿に入れますか？\n\n${L.map(x => `・${x.c.id} ${x.c.name || ''}　${_fmtR(x.d)} ${x.s}　No.${x.q} → 証明書No ${x.n}`).join('\n')}`, { ok: '授精簿に入れる', cancel: '入れない' })) { localStorage.setItem('_ccLostNo', JSON.stringify([...new Set([...no, ...L.map(x => x.q)])])); return; }
-    let n = 0; L.forEach(x => { const r = insemBookRecords.find(r => r.id === x.r.id) || x.r; if (String(r.n || '').trim() || r.d !== x.d) return; r.n = x.n; r._mt = Date.now(); n++; });
-    save(); try { renderInsemBook(); } catch (e) {} appAlert(`${n}件の「証明書No」を授精簿に入れました`);
-  } catch (e) { console.warn('ccLost', e); } finally { window._ccLostBusy = false; }
+    const L = await _ccFindLostNos(); if (window._ccErr) return; let n = 0;
+    L.forEach(x => { const r = insemBookRecords.find(r => r.id === x.r.id); if (!r || String(r.n || '').trim() || r.d !== x.d) return; r.n = x.n; r._mt = Date.now(); _ibMark(r, 'n', x.n); n++; });
+    farmTargets._ccLost501 = Date.now(); save(); if (n) { try { renderInsemBook(); } catch (e) {} appAlert(`消えていた証明書Noを、印刷した控えから${n}件戻しました。\n\n${L.map(x => `・${x.c.id} ${x.c.name || ''}　No.${x.q} → ${x.n}`).join('\n')}`); }
+  } catch (e) { console.warn('ccLost', e); }
 }
 window._ccF = window._ccF || { kind: 'all', y: 'all', q: '' };
 async function openCertCopies() {
@@ -37291,7 +37349,7 @@ function showCalfStory(calfId) {
     <div class="st-rec">
       <button onclick="openCalfNote('${esc(calf.id)}')">📝<span>メモ・予定</span></button>
       <button onclick="openMoveDialog('calf','${esc(calf.id)}')">🏠<span>移動</span></button>
-      ${calf.nationalId || calf.earTagId ? `<button onclick="openVetTab('${esc(calf.earTagId || calf.nationalId)}')">💊<span>治療</span></button>` : ''}
+      <button onclick="openVetTab('${esc(calf.earTagId || calf.nationalId || calf.id)}')">💊<span>治療</span></button>
       <button onclick="closeModal('modal-cow');openEditCalfModal('${esc(calf.id)}')">✏<span>情報を直す</span></button>
       ${calf.damId && cows.some(c => c.id === calf.damId) ? `<button onclick="showCowDetail('${esc(calf.damId)}')">🐄<span>母牛</span></button>` : ''}
       ${asCow ? `<button onclick="showCowDetail('${esc(asCow.id)}')">➡<span>親牛へ</span></button>` : ''}
@@ -37319,8 +37377,8 @@ function showCalfStory(calfId) {
       ${filters.map(([k, l]) => `<button class="st-chip ${_calfStFilter === k ? 'on' : ''}" onclick="_calfStFilter='${k}';showCalfStory('${esc(calf.id)}')">${l}</button>`).join('')}
     </div>
     ${storyRows || '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;">記録はありません</div>'}
-    ${typeof _vetData === 'undefined' || !_vetData ? '<div style="font-size:11px;color:var(--warn);margin-top:8px;">💊 薬品管理のデータを読み込み中です。読み込めたら治療歴が出ます</div>' : ''}
-    <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6;">※ 治療は薬品管理の記録です（耳標・個体識別番号のほか、耳標を付ける前に「新生子」として母牛に付けた記録も含みます）。出荷は肥育成績の個体識別番号と照らし合わせています。</div>`;
+    ${typeof _vetData === 'undefined' || !_vetData ? '<div style="font-size:11px;color:var(--warn);margin-top:8px;">💊 薬のデータを読み込み中です。読み込めたら治療歴が出ます</div>' : ''}
+    <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6;">※ 治療は「薬品・治療」タブの記録です（耳標・個体識別番号のほか、耳標を付ける前に「新生子」として母牛に付けた記録も含みます）。出荷は肥育成績の個体識別番号と照らし合わせています。</div>`;
   openModal('modal-cow');
 }
 function openCalfNote(calfId, idx) {
@@ -40667,12 +40725,15 @@ function exportBackup() {
     externalUseRecords: (window.externalUseRecords || JSON.parse(_store.getItem('externalUseRecords')||'[]')),
   };
   ['lastCalfNatIdPrefix','data_version','_base','feedTrials'].forEach(k => { const v = _store.getItem(k); if (v != null) data[k] = v; });
+  // ★ 版0503：治療・薬・在庫の記録も入れる（中に置くだけで、開いても端末には書かない）
+  const vetPart = window._vetLoaded && _vetData ? `\n<script type="application/json" id="vet-backup">${JSON.stringify(_vetData).replace(/</g, '\\u003c')}<\/script>\n` : '';
+  if (!vetPart) appAlert('薬と治療の記録がまだ読みこめていないため、このファイルには入っていません。ネットにつながっているときに、もう一度保存してください。');
   const html = document.documentElement.outerHTML;
   const allKeys = Object.keys(data);
   const script = `\n<script id="backup-restore">\n(function(){\n  const d=${JSON.stringify(data)};\n  ${JSON.stringify(allKeys)}.forEach(k=>{\n    if(d[k]!==undefined) try{localStorage.setItem(k, typeof d[k]==='string'?d[k]:JSON.stringify(d[k]));}catch(e){}\n  });\n  document.getElementById('backup-restore')?.remove();\n})();\n<\/script>`;
   const now = new Date();
   const ts = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
-  const blob = new Blob([html.replace('</body>', script+'</body>')], {type:'text/html'});
+  const blob = new Blob([html.replace('</body>', () => script + vetPart + '</body>')], {type:'text/html'});
 
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -45096,6 +45157,16 @@ function _staleByMarks(rv) {
 function _marksSince() {
   try { const T = JSON.parse(_store.getItem('delMarks') || '{}') || {}; if (T._since) return; T._since = Date.now(); _syncPut('delMarks', JSON.stringify(T)); } catch (e) { console.error('marksSince', e); }
 }
+/* ★ 版0501：番号（証明書No・No.）が、自分で消した印のないまま空に置きかわるときは、入っている方を残す。どの端末・どの処理が書いても、ここを通らないとクラウドには書けない */
+function _syncKeepFilled(k, from, m) {
+  if (k !== 'insemBookRecords' || from == null || m == null || from === m) return m;
+  let F, M; try { F = JSON.parse(from); M = JSON.parse(m); } catch (e) { return m; } if (!Array.isArray(F) || !Array.isArray(M)) return m;
+  let T = {}; try { T = JSON.parse(_store.getItem('delMarks') || '{}') || {}; } catch (e) {}
+  const by = new Map(M.filter(r => r && r.id).map(r => [r.id, r])), kept = [];
+  F.forEach(o => { if (!o || !o.id) return; const r = by.get(o.id); if (!r) return;
+    ['n', 'q'].forEach(f => { if (!String(o[f] || '').trim() || String(r[f] || '').trim() || _ibCleared(T, o, f)) return; r[f] = o[f]; if ((o._ft || {})[f]) r._ft = { ...(r._ft || {}), [f]: o._ft[f] }; kept.push(`${o.t} ${o.d} ${f}=${o[f]}`); }); });
+  if (!kept.length) return m; _syncLostLog({ k, step: '空にしない', kept: kept.length, ids: kept.slice(0, 8) }); return JSON.stringify(M);
+}
 function _syncReconcile(k, rv, lv) {
   if (k === 'delMarks') return _marksUnion(rv, lv);
   if (k === 'changeLog') { const r = _syncHistUnion(rv, lv); return r == null ? r : _histCapStr(r); }
@@ -45103,6 +45174,7 @@ function _syncReconcile(k, rv, lv) {
   try { if (k === 'tasks' || k === 'cows') m = _syncKeepChecks(k, rv, lv, m); } catch (e) { console.error(e); }
   try { if (!_staleNow) m = _syncNoSilentLoss(k, lv, m); } catch (e) { console.error('noSilentLoss', e); }
   try { m = _syncBulkGuard(k, rv, lv, m); } catch (e) { console.error('bulkGuard', e); }
+  try { m = _syncKeepFilled(k, rv, m); m = _syncKeepFilled(k, lv, m); } catch (e) { console.error('keepFilled', e); }
   return m;
 }
 /* ★ 版0479：クラウドか手元のどちらかにある記録が、「消した印」なしに一度に5件以上（または全部）消えるときは、消さずに全部残す。
@@ -45290,7 +45362,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120500';
+const APP_BUILD = '2026120503';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -45365,9 +45437,12 @@ function initFirebaseSync() {
     setTimeout(() => { if (typeof saveToFirebase === 'function') saveToFirebase(); }, needPush ? 300 : 500);
     _marksSince();
     _staleNow = false; _syncTouch(); setInterval(() => { if (window._fbOnline !== false && !window._tabStopped && !_storeWiped()) _syncTouch(); }, 10 * 60000);
+    setTimeout(() => { try { ccFillLostOnce(); } catch (e) {} }, 6000);   // ★ 版0501
     setTimeout(() => { try { askGhostTasks(); } catch (e) { console.error('ghostTasks', e); } }, 2500);
     // 自動日次バックアップ（1日1回）
     setTimeout(() => { runDailyBackup(dbRef); }, 3000);
+    setTimeout(() => { try { vetImportDeviceOnce(); } catch (e) { console.error('vetImport', e); } }, 9000);   // ★ 版0503
+    setTimeout(() => { runVetBackup().catch(e => console.warn('治療の控え', e)); }, 12000);
 
     // リアルタイムリスナー：ほかの端末の変更を、手元のまだ送っていない変更とまとめて取り込む（無視しない）
     dbRef.on('value', snapshot => {
@@ -45439,7 +45514,7 @@ function saveToFirebase() {
         const rv = typeof cur === 'string' ? cur : JSON.stringify(cur);
         if (rv === lv) return lv;
         if (k === 'delMarks') return _marksUnion(rv, lv);
-        if (rv === _syncedStr[k]) return _syncBulkGuard(k, rv, lv, lv);   // ★ 版0479：前はここだけ確かめずにそのまま書いていた
+        if (rv === _syncedStr[k]) return _syncKeepFilled(k, rv, _syncBulkGuard(k, rv, lv, lv));   // ★ 版0479：前はここだけ確かめずにそのまま書いていた
         return _syncReconcile(k, rv, lv);
       }, (err, committed, snap) => {
         if (err || !committed || !snap) { if (err) { console.error('Firebase update error:', k, err); failed = true; } done(); return; }
@@ -45835,48 +45910,9 @@ function runDailyBackup(dbRef) {
     .catch(e => console.warn('自動バックアップ失敗:', e));
 }
 
-document.addEventListener('visibilitychange', function() {
-  if (document.visibilityState === 'hidden') {
-    // 授精簿の全input要素から値を取得して保存
-    // 動的レコード（ib-n-{数字}形式）
-    document.querySelectorAll('[id^="ib-n-"]').forEach(el => {
-      const m = el.id.match(/^ib-n-(\d+)$/);
-      if (!m) return;
-      const idx = parseInt(m[1]);
-      if (insemBookRecords[idx]) insemBookRecords[idx].n = el.value.trim();
-    });
-    document.querySelectorAll('[id^="ib-q-"]').forEach(el => {
-      const m = el.id.match(/^ib-q-(\d+)$/);
-      if (!m) return;
-      const idx = parseInt(m[1]);
-      if (insemBookRecords[idx]) insemBookRecords[idx].q = el.value.trim();
-    });
-    document.querySelectorAll('[id^="ib-m-"]').forEach(el => {
-      const m = el.id.match(/^ib-m-(\d+)$/);
-      if (!m) return;
-      const idx = parseInt(m[1]);
-      if (insemBookRecords[idx]) insemBookRecords[idx].m = el.value.trim();
-    });
-    // op欄（ib-op-{date}-{cowId}形式）
-    document.querySelectorAll('[id^="ib-op-"]').forEach(el => {
-      const m = el.id.match(/^ib-op-(\d{4}-\d{2}-\d{2})-(.+)$/);
-      if (!m) return;
-      const date = m[1], cowId = m[2];
-      const rec = insemBookRecords.find(r => r.d === date && r.t === cowId);
-      if (rec) rec.op = el.value.trim();
-    });
-    // 固定データのn/q/m欄
-    document.querySelectorAll('[id^="ib-n-static"],[id^="ib-q-static"],[id^="ib-m-static"]').forEach(el => {
-      const m = el.id.match(/ib-([nqm])-static(\d+)/);
-      if (!m) return;
-      const field = m[1], idx = parseInt(m[2]);
-      const key = 'static_' + idx;
-      if (!insemBookEdits[key]) insemBookEdits[key] = {};
-      insemBookEdits[key][field] = el.value.trim();
-    });
-    save();
-  }
-});
+/* ★ 版0501：ここにあった「画面を隠したとき（別のタブへ移る・印刷する・ほかのアプリを開く）に、授精簿の欄の中身を全部、記録に書き戻す」処理をやめた。
+   裏に残った古い欄（空のまま）で、証明書の画面で入れた番号を消していた（2026/12/20 の証明書No）。行を「何番目か」で見ていたので、並びが変わると別の行に書く危険もあった。
+   欄は打つたびに保存しているので、隠したときに書く必要はない */
 </script>
 
 <!-- ドナーAI記録モーダル -->
@@ -47239,7 +47275,10 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
   }
   function cpSetQ(src, idx, q, f) {
     f = f || 'q';
-    if (src === 'dynamic') { const r = insemBookRecords[idx]; if (!r) return; r[f] = q; const ed = insemBookEdits['dynamic_' + idx]; if (ed && f in ed) ed[f] = q; }
+    if (src === 'dynamic') {   // ★ 版0501：並びが変わっていても、見えている行に入れる
+      const id = window._cpIds && window._cpIds[idx]; if (id != null && !(insemBookRecords[idx] && insemBookRecords[idx].id === id)) idx = insemBookRecords.findIndex(r => r && r.id === id);
+      const r = insemBookRecords[idx]; if (!r) return; r[f] = q; r._mt = Date.now(); _ibMark(r, f, q); const ed = insemBookEdits['dynamic_' + idx]; if (ed && f in ed) ed[f] = q;
+      const u = (window._ibIds || []).indexOf(r.id), el = u >= 0 && document.getElementById(`ib-${f}-${u}`); if (el) { el.value = q; el.defaultValue = q; } }
     else { const k = src + '_' + idx; insemBookEdits[k] = insemBookEdits[k] || {}; insemBookEdits[k][f] = q; }
   }
   function cpNextNo(B) {
@@ -47395,6 +47434,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
   function vCert(keepScroll) {
     const tabs = [subOn() ? ['sub', '🏛 農協提出'] : null, cpOn.ai() ? ['ai', '💉 授精'] : null, cpOn.et() ? ['et', '🧬 移植'] : null, cpOn.egg() ? ['egg', '🥚 受精卵'] : null, ['req', '📨 依頼']].filter(Boolean);
     if (!tabs.some(t => t[0] === CP.tab)) CP.tab = tabs[0][0];
+    try { ensureInsemIds(); } catch (e) {} window._cpIds = insemBookRecords.map(r => r && r.id);   // ★ 版0501
     if (CP.tab === 'egg') CP.done = false;   // ★ 版0497：受精卵には「まだ・発行済み」が無い。発行済みを見たまま受精卵の欄に来ると、無い数（todoN）を使って止まっていた
     const I = cpItems(CP.tab, CP.done);
     const okKeys = new Set(I.filter(it => CP.tab === 'egg' || (CP.tab !== 'req' && it.row)).map(it => it.key));
@@ -47441,8 +47481,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     if (st) { const s2 = document.querySelector('#nui-scr .sb'); if (s2) s2.scrollTop = st; }
   }
   function cpRefreshFoot() { const f = document.querySelector('#nui-scr .sf .wrap'); if (f) f.innerHTML = cpFoot(); }
-  window.nuiCert = function (tab) { setTimeout(() => { try { ccRestoreLostNos(); } catch (e) {} }, 400);   // ★ 版0500
-    try { window._certSubInit(); } catch (e) {} CP = { tab: tab || (CP && CP.tab) || (subOn() ? 'sub' : 'ai'), done: false, sel: new Set() }; vCert(); try { sideMark('cert'); } catch (e) {} };
+  window.nuiCert = function (tab) { try { window._certSubInit(); } catch (e) {} CP = { tab: tab || (CP && CP.tab) || (subOn() ? 'sub' : 'ai'), done: false, sel: new Set() }; vCert(); try { sideMark('cert'); } catch (e) {} };
   window.CP_setSubd = v => { if (CP) CP.subd = v; };
   window.nuiCpSub = function () {
     if (!CP || !CP.sel.size) return; const d = (document.getElementById('cp-subd') || {}).value || CP.subd || today();
@@ -47553,7 +47592,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
   function cpWithChecks(cls, rows, fn) {
     const prev = [...document.querySelectorAll('.' + cls + ':checked')]; prev.forEach(e => { e.checked = false; });
     const box = document.createElement('div'); box.style.display = 'none';
-    box.innerHTML = rows.map(r => `<input type="checkbox" class="${cls}" data-src="${r._src}" data-idx="${r._idx}" checked>`).join('');
+    box.innerHTML = rows.map(r => `<input type="checkbox" class="${cls}" data-src="${r._src}" data-idx="${r._idx}" data-now="1" checked>`).join('');
     document.body.appendChild(box);
     try { fn(); } finally { box.remove(); prev.forEach(e => { e.checked = true; }); }
   }
