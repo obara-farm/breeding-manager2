@@ -3677,6 +3677,10 @@ const _store = (() => {
         if (o && n && typeof o === 'object' && typeof n === 'object' && JSON.stringify(o) !== JSON.stringify(n)) SUBF.forEach(f => {
           if (!Array.isArray(o[f])) return; const ns = subH(n, f), os = subH(o, f);
           os.forEach(h => { if (!ns.has(h)) { T[k + '|' + key + '|' + f + '|' + h] = now; ch = true; } });
+          if (k === 'cows' && f === 'events') {   // ★ 版0486：授精・移植の記録を自分で消したら、牛と日付でも印を付ける（授精簿から足し直さないため）
+            const has = (x, d) => (x.events || []).some(e => e && ['ai_done', 'et_done'].includes(e.type) && e.date === d);
+            (o.events || []).forEach(e => { if (e && ['ai_done', 'et_done'].includes(e.type) && !has(n, e.date)) { T['IE|' + o.id + '|' + e.date] = now; ch = true; } });
+          }
           ns.forEach(h => { const tk = k + '|' + key + '|' + f + '|' + h; if (!os.has(h) && T[tk]) { delete T[tk]; T['R|' + tk] = now; ch = true; } });
         });
       });
@@ -5118,6 +5122,7 @@ function initApp() {
   try { if (autoRestoreIbRows()) save(); } catch (e) { console.error('autoRestoreIb', e); }   // ★ 12/12
   try { if (syncCalfAutoTasks()) save(); } catch (e) { console.error('calfAutoInit', e); }
   try { if (fixEtCalfMaternal()) save(); } catch (e) { console.error('etMaternal', e); }   // ★ 12/19：ETの子の母の父をドナーの系統に直す   // ★ 12/18：開いたときに子牛の予定（ワクチン・イーエスイーなど）を作る
+  try { if (healInsemEvents()) save(); } catch (e) { console.error('healInsem', e); }   // ★ 版0486
   try { reconcileCows(null); } catch (e) { console.error('reconcile', e); }
   try { initCalfCertIssuedOnce(); } catch (e) {}
   try { fixPrefixOnlyNatIds(); } catch (e) {}
@@ -6237,9 +6242,16 @@ function renderToday() {
   }
   container.innerHTML = html;
 }
-function toggleTask(id) {
+function toggleTask(id, _pgOk) {
   const task = tasks.find(t=>t.id===id);
   if (!task) return;
+  if (!task.done && !_pgOk) {   // ★ 版0486：妊娠しているかもしれない牛のPGは、いったん止める
+    let r = null; try { r = pgTaskRisk(task); } catch (e) { console.error('pgRisk', e); }
+    if (r) {
+      appConfirm(`⚠ PGを打つ前に確認してください\n\n${task.cowId} ${cowDisplayName(task.cowId) || ''}\n${pgRiskText(r)}。\n\n受胎していると、PGで流産します。先に妊娠鑑定をしてください。\n\nこの予定を「済み」にしますか？`, { ok: '確認した。済みにする', cancel: 'やめる' }).then(ok => { if (ok) toggleTask(id, true); });
+      return;
+    }
+  }
   task.done = !task.done;
   task._mt = Date.now();   // ほかの端末とまとめるとき、後からチェックした方を使う
   if (!task.done) task._undoneAt = task._mt; else delete task._undoneAt;   // 自分で外したときだけ、外したことをほかの端末にも伝える
@@ -8167,6 +8179,58 @@ function pregOfInsem(cow, ins) { const nx = _nextInsemDate(cow, ins); return ((c
    ・妊娠中でないのに「分娩予定」「産室移動」が残っている
    ・妊鑑の結果が出ているのに「CIDR挿入（？保留）」が残っている
    ・授精・移植して妊鑑待ち（または妊娠中）なのに、その前に始めたプログラムのPG・E2・CIDR・AIが残っている */
+/* ★ 版0486：この牛は「妊娠しているかもしれない」か。牛の記録だけでなく授精簿も見る。
+   （r40：12/13の移植が授精簿と在庫には残っていたのに、牛の記録から抜けて、空胎とまちがえられた）
+   返すもの：null＝心配なし ／ {kind:'preg'}＝妊娠中 ／ {kind:'wait', date, et}＝その日の授精・移植の結果がまだ */
+function pregRisk(cowId, asOf) {
+  const r = _pregRisk0(cowId, asOf); if (r) return r;
+  // 画面で「妊鑑待ち」になる牛は、必ず心配ありにする（採卵のあとPGを打たなかったドナー：b96・b74 など）
+  const c = cows.find(x => x.id === cowId), T = asOf || today(); if (!c || cowDisplayStatus(c).key !== 'wait') return null;
+  const x = (c.events || []).filter(e => e && e.date && e.date <= T && ['ai_done', 'et_done', 'estrus_ai'].includes(e.type)).sort((a, b) => a.date.localeCompare(b.date)).pop();
+  return x ? { kind: 'wait', date: x.date, et: x.type === 'et_done', days: diffDays(T, x.date), pos: false } : null;
+}
+function _pregRisk0(cowId, asOf) {
+  const c = cows.find(x => x.id === cowId); if (!c) return null; const T = asOf || today();
+  if (c.status === 'pregnant') return { kind: 'preg', due: c.dueDate || '' };
+  const ev = (c.events || []).filter(e => e && e.date && !e._retired), bk = (insemBookRecords || []).filter(r => r && r.t === cowId && r.d && r.d <= T && !r.donorAI);
+  const L = ev.filter(e => ['ai_done', 'et_done', 'estrus_ai'].includes(e.type) && !e.donorAI && e.date <= T).map(e => ({ d: e.date, et: e.type === 'et_done' })).concat(bk.map(r => ({ d: r.d, et: r.insemType === 'et' }))).sort((a, b) => a.d.localeCompare(b.d));
+  const x = L[L.length - 1]; if (!x || diffDays(T, x.d) > 120) return null;
+  const near = d => d && Math.abs(diffDays(d, x.d)) <= 3;
+  if (ev.some(e => ['calving', 'abortion', 'miscarriage'].includes(e.type) && e.date >= x.d) || (c.calvingDate && c.calvingDate >= x.d)) return null;
+  if (ev.some(e => e.donorAI && e.date > x.d) || ev.some(e => DONOR_PROG_TYPES.includes(e.type) && e.date > x.d)) return null;
+  const rs = ev.filter(e => /^preg_(positive|negative)$/.test(e.type) && e.date > x.d && (e.insemDate ? near(e.insemDate) : true)).sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const br = bk.filter(r => near(r.d)).map(r => r.pregResult || (r.m === '+' ? 'positive' : r.m === '-' ? 'negative' : '')).filter(r => r === 'positive' || r === 'negative');
+  if (rs ? rs.type === 'preg_negative' : br.length && br.every(r => r === 'negative')) return null;
+  if (ev.some(e => ['estrus', 'estrus_et', 'heat'].includes(e.type) && e.date <= T && diffDays(e.date, x.d) >= 5)) return null;   // 発情が来た
+  return { kind: 'wait', date: x.d, et: x.et, days: diffDays(T, x.d), pos: !!(rs || br.includes('positive')) };
+}
+const _PG_TASK = /PG|ジノプロスト|レジプロン|プロスタ/;
+function pgTaskRisk(t) {   // その予定がPGで、打つ牛が妊娠しているかもしれないとき
+  if (!t || t.done || !t.cowId || t.tag === 'pg_rescue' || /PGレスキュー/.test(t.action || '') || !_PG_TASK.test(t.action || '')) return null;
+  if (t.role === 'donor' || /^ドナー|採卵|前処置|FSH/.test(t.action || '')) return null;
+  const c = cows.find(x => x.id === t.cowId); if (!c) return null;
+  if (t.role === 'recipient' && /^【受卵牛】/.test(t.action || '') && (c.role || '') !== 'recipient') return null;   // ドナーについている受卵牛用の枠
+  return pregRisk(t.cowId);
+}
+function pgRiskText(r) { return r.kind === 'preg' || r.pos ? '妊娠中の牛です' : `${+r.date.slice(5, 7)}/${+r.date.slice(8)}に${r.et ? '移植' : '授精'}（${r.days}日前）。妊鑑の結果がまだです`; }
+/* ★ 版0486：授精簿にあるのに牛の記録に無い授精・移植を、牛の記録に足す（授精簿はさわらない）。
+   直近40日（消した印が残っている45日の内側）・結果が陰性でない・そのあと分娩や流産がない牛だけ。自分で消した記録（消した印がある）は戻さない */
+function healInsemEvents() {
+  let n = 0; const T = today(); let M = {}; try { M = JSON.parse(_store.getItem('delMarks') || '{}') || {}; } catch (e) {}
+  (insemBookRecords || []).forEach(r => {
+    if (!r || !r.t || !/^\d{4}-\d{2}-\d{2}$/.test(r.d || '') || r.d > T || diffDays(T, r.d) > 40 || r.donorAI || r.pregResult === 'negative' || r.m === '-') return;
+    if (r.insemType !== 'et' && r.insemType !== 'ai') return;
+    const c = cows.find(x => x.id === r.t); if (!c) return; const ev = c.events || (c.events = []), ty = r.insemType === 'et' ? 'et_done' : 'ai_done';
+    if (ev.some(e => e && ['ai_done', 'et_done', 'estrus_ai'].includes(e.type) && Math.abs(diffDays(e.date, r.d)) <= 1)) return;
+    if (ev.some(e => e && ['calving', 'abortion', 'miscarriage'].includes(e.type) && e.date >= r.d)) return;
+    if (M['IE|' + c.id + '|' + r.d]) return;   // 自分で消した
+    let memo = r.s ? (ty === 'et_done' ? '胚番号:' : '精液:') + r.s : '';
+    if (c.id === 'r40' && r.d === '2026-12-13' && r.s === '26L13B2-1') memo = '胚番号:26L13B2-1 ドナー:ほしたか CMA 🌱新鮮胚';   // 12/19のバックアップと同じ中身に戻す
+    ev.push({ type: ty, date: r.d, memo, donorAI: false, _healed: today() }); ev.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    c._mt = Date.now(); n++;
+  });
+  return n;
+}
 function ghostTasks() {
   const out = [];
   cows.forEach(c => {
@@ -22545,7 +22609,11 @@ async function submitQuickReg() {
             setTimeout(() => { try { showToast(`${cowId} ${cowDisplayName(cowId) || ''} は妊娠中でした。流産（時期不明）として記録し、分娩予定・産室移動の予定を消しました`); } catch (e) {} }, 700);
           }
         }
-        const lastInsem = evs[0];
+        let lastInsem = evs[0];
+        /* ★ 版0486：牛の記録から抜けていても、授精簿に新しい授精・移植があればそれで警告する */
+        if (!isRecentDonorRelated) { const b = (insemBookRecords || []).filter(r => r && r.t === cowId && r.d && r.d < date && !r.donorAI && r.pregResult !== 'negative' && r.m !== '-').sort((x, y) => y.d.localeCompare(x.d))[0];
+          if (b && (!lastInsem || b.d > lastInsem.date)) lastInsem = { type: b.insemType === 'et' ? 'et_done' : 'ai_done', date: b.d }; }
+        else { const pr = pregRisk(cowId, date); if (pr && pr.kind === 'wait') lastInsem = { type: pr.et ? 'et_done' : 'ai_done', date: pr.date }; }   // 採卵のあとPGを打たなかったドナー
         if (lastInsem && lastInsem.date < date) {
           // 前回授精のあとに妊娠鑑定の結果が記録されているか
           /* ★ 版0454：前は「授精日より後の結果」なら何でも済んだことにしていたので、前の授精に付けた陰性で警告が出なくなっていた
@@ -44840,7 +44908,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120485';
+const APP_BUILD = '2026120486';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -46041,6 +46109,7 @@ html.nui #page-home #barn-board{margin-bottom:0 !important;}
     const slot = t.role === 'recipient' && String(t.action || '').startsWith('【受卵牛】') && !(t.etRecipients || []).length && cowOf(t.cowId) && (cowOf(t.cowId).role || '') !== 'recipient';   /* ★ 12/03：ドナーについている受卵牛用の枠。ドナー本人に打たないように */
     if (/産室移動|分娩予定|分娩前/.test(t.action || '') && !t.done && _cowNeglect(t.cowId)) sub = '⚠ 前回 ネグレクト。分娩後に授乳を確認　' + sub;   /* ★ 12/04 */
     if (sub.length > 90 && !/^⚠ 前回 ネグレクト/.test(sub)) sub = sub.slice(0, 90) + '…';
+    if (!done) { try { const _pr = pgTaskRisk(t); if (_pr) { o = { ...o, sub: null }; sub = `🚫 まだ打たない：${pgRiskText(_pr)}　` + sub; } } catch (e) {} }   // ★ 版0486：打つ前に見えるように
     if (o.sub) sub = o.sub(sub);   // ★ 版0412：40字で切っていたのを、折り返して読めるように90字まで
     const who = slot ? `<span style="color:#94a3b8;">受卵牛へ（ドナー</span> <span class="nui-mono" style="color:#e2e8f0;font-weight:700;">${esc(taskCowLabel(t.cowId, t.calfId))}</span> ${esc(nm(t.cowId))}<span style="color:#94a3b8;">の採卵に合わせる）</span>${showDate ? ' <span style="color:#ef4444;">' + md(t.date) + '</span>' : ''}<br><b style="color:#fbbf24;">🚫 ${esc(nm(t.cowId) || taskCowLabel(t.cowId, t.calfId))}本人には打たない</b>　${esc(sub.replace(/^受卵牛\s*/, ''))}` : '';
     return `<div class="nui-tr" style="opacity:${done ? .5 : 1};">
