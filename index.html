@@ -1746,8 +1746,8 @@ input[type=date]{color-scheme:dark;}   /* ★ 版0427：カレンダーのマー
       </button>
     </div>
     <input type="hidden" id="fat-breed-selected" value="褐毛">
-    <input type="file" id="fat-csv-input" accept=".csv" style="display:none;" onchange="importFatteningCSV(this)">
-    <button class="btn btn-primary" onclick="document.getElementById('fat-csv-input').click()">CSVを選択</button>
+    <input type="file" id="fat-csv-input" accept=".csv,.xlsx" style="display:none;" onchange="importFatteningCSV(this)">
+    <button class="btn btn-primary" onclick="document.getElementById('fat-csv-input').click()">CSV・Excelを選択</button>
     <div id="fat-import-status" style="font-size:12px;margin-top:8px;color:var(--accent);"></div>
   </div>
 
@@ -5276,6 +5276,8 @@ function initApp() {
   try { if (fixCalfIdsOnce()) save(); } catch (e) { console.error('fixIds', e); }
   try { if (fixB73CalvingOnce()) save(); } catch (e) { console.error('fixB73', e); }
   try { if (fixB73InsemOnce()) save(); if (healCalfInsem()) save(); } catch (e) { console.error('calfInsem', e); }   // ★ 版0494
+  try { if (healBarnNames()) save(); } catch (e) { console.error('barnNames', e); }   // ★ 版0516
+  try { if (fix26F22B1()) save(); } catch (e) { console.error('fix26F22B1', e); }   // ★ 版0516
   try { if (fillLastCalvingOnce()) save(); } catch (e) { console.error('fillCalv', e); }
   try { if (healCalvings()) save(); } catch (e) { console.error('healCalv', e); }   // ★ 版0491
   try { if (healInsemEvents()) save(); } catch (e) { console.error('healInsem', e); }   // ★ 版0486
@@ -13206,7 +13208,7 @@ function startVetSync() {
       window._vetLoaded = true;
       try { if (_vfOn()) { _vfApplyFP(); _vfSeedDrugs(); } } catch (e) {}
       // 開いている画面だけ描き直す（データは書き換えない）
-      try { if (!window._vtAutoDone) { window._vtAutoDone = true; _vtFixNames(); _vtAutoOutcome(); } } catch (e) {}
+      try { if (!window._vtAutoDone) { window._vtAutoDone = true; _vtFixNames(); _vtFixLiter(); _vtAutoOutcome(); } } catch (e) {}
       try { if (_vfClinic() && document.getElementById('page-home')?.classList.contains('active') && typeof nuiRenderHome === 'function') nuiRenderHome(); } catch (e) {}   // ★ 版0358：薬の要発注をホームに出す
       try { if (_vfClinic() && _vfMode === 'stock' && document.getElementById('page-vet')?.classList.contains('active') && !document.getElementById('vs-modal')) { const mh = document.getElementById('vet-mode'); if (mh) mh.innerHTML = _vfModeHTML(); renderVetStock(); } } catch (e) {}
       try {
@@ -13415,7 +13417,7 @@ function _vfDelUp(id) {
 function vfDoseDone(id, dt) { const t = (_vfData().treatments || {})[id]; if (!t) return;
   const up = { ['treatments/' + id + '/done/' + dt]: true };
   // ★ 版0360：診療所のツールでは、2日目からの注射を「打った」にしたとき、その日の分の在庫を減らす
-  try { if (_vfClinic() && !(t.done && t.done[dt])) { const n = diffDays(dt, t.date); (t.drugs || []).forEach((g, m) => { if (g.drugId && +g.qty > 0 && !g.noStock && n >= 1 && n < (+g.days || 1)) up['movements/' + _vfDayMov(id, dt, m)] = { drugId: g.drugId, type: 'use', qty: -_vtUseQty((_vfData().drugs || {})[g.drugId], g.qty), date: dt, cowId: t.cowId, treatId: id, memo: (t.complaint || '') + `（${n + 1}日目）` }; }); } } catch (e) {}
+  try { if (_vfClinic() && !(t.done && t.done[dt])) { const n = diffDays(dt, t.date); (t.drugs || []).forEach((g, m) => { if (g.drugId && +g.qty > 0 && !g.noStock && n >= 1 && n < (+g.days || 1)) up['movements/' + _vfDayMov(id, dt, m)] = { drugId: g.drugId, type: 'use', qty: -_vtUseQty((_vfData().drugs || {})[g.drugId], g.qty, g.unit), date: dt, cowId: t.cowId, treatId: id, memo: (t.complaint || '') + `（${n + 1}日目）` }; }); } } catch (e) {}
   if (_vfWrite(up)) { _vfFuRefresh(); try { showToast && showToast('💉 記録しました'); } catch (e) {} } }
 async function vfOutcome(id, v) {
   const t = (_vfData().treatments || {})[id]; if (!t) return; const td = today();
@@ -13861,7 +13863,7 @@ function _vtRecExtra(F, rec, treatId) {
   }
   // 使った薬の在庫を減らす（何日か続ける薬は1日目の分。2日目からは「打った」のチェックで減らす）
   (rec.drugs || []).forEach((g, m) => { if (!g.drugId || !(+g.qty > 0) || g.noStock) return;
-    up['movements/mov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + m] = { drugId: g.drugId, type: 'use', qty: -_vtUseQty(d.drugs[g.drugId], g.qty), date: F.date, cowId: rec.cowId, treatId, memo: rec.complaint || '' }; });
+    up['movements/mov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + m] = { drugId: g.drugId, type: 'use', qty: -_vtUseQty(d.drugs[g.drugId], g.qty, g.unit), date: F.date, cowId: rec.cowId, treatId, memo: rec.complaint || '' }; });
   return up;
 }
 // ===== 📋 処置履歴・処置の詳細・転帰（版0361） =====
@@ -14717,7 +14719,23 @@ function _vtDrugIdByName(n) { const L = Object.entries(_vfData().drugs || {}), e
 function _vtNmN(n) { return String(n || '').normalize('NFKC').replace(/\s/g, ''); }
 const VT_FIX_ML = [[/^バソラミン/, 5], [/^(レスチオン|レバチオニン)/, 15], [/^UDCA/i, 5], [/^フルスル/, 5], [/^重曹/, 100], [/ブドウ糖.*25%/, 100]];   // ★ 版0514：重曹とブドウ糖25%は最低量の100mLを先に入れておき、多いときはボタンで足す
 function _vtFixMl(name) { if (!_vfClinic()) return 0; const n = _vtNmN(name), h = VT_FIX_ML.find(([r]) => r.test(n)); return h ? h[1] : 0; }
-function _vtIsMl(d) { return !!d && (/^m?l$/i.test(String(d.unit || '').trim()) || (['vial', 'drip'].includes(_vsForm(d)) && +d.volume > 0)); }   // 量の欄が mL の薬か
+/* ★ 版0516：点滴の単位。リンゲル・生食・ブドウ糖5%は「ℓ」、アミパレン・イントラリポスは「本（1本の中身）」、重曹とブドウ糖25%は「mL」。
+   前は、点滴をどれも「mL」と出していた。在庫も「1ℓ」を1mLとして引いていた */
+function _vtLit(d) { return !!d && /^(ℓ|L|Ｌ|㍑|リットル)$/.test(String(d.unit || '').trim()); }
+function _vtBag(d) { return !!d && _vfClinic() && _vsForm(d) === 'drip' && +d.volume > 0 && /アミパレン|イントラリポス/.test(d.name || ''); }
+function _vtUn(d) { return _vtBag(d) ? `本（1本${+d.volume}mL）` : _vtLit(d) ? 'ℓ' : _vtIsMl(d) ? 'mL' : String(_vfUnit(d) || '').replace(/^ml$/, 'mL'); }
+/* ★ 版0516：これまで「1ℓ」が在庫では1mLになっていた出入りを、mLに直す（リンゲルの棚卸し「19」は19本）。治療に入れた量と同じ数の出庫だけを直すので、何回動いても同じ */
+function _vtFixLiter() {
+  if (!_vfClinic() || !window._vetLoaded) return; const d = _vfData(), D = d.drugs || {}, T = d.treatments || {}, up = {};
+  Object.entries(d.movements || {}).forEach(([k, m]) => { const x = m && D[m.drugId]; if (!x || !_vtLit(x) || _vsForm(x) !== 'drip' || !(+x.volume >= 100)) return; const q = +m.qty || 0;
+    if (m.type === 'use' && q < 0 && q >= -30 && ((T[m.treatId] || {}).drugs || []).some(g => g && g.drugId === m.drugId && +g.qty === -q)) up['movements/' + k + '/qty'] = Math.round(q * 1000);
+    else if (m.type === 'adjust' && q > 0 && q <= 100 && String(m.memo || '').trim() === `棚卸し（→${q}）`) up['movements/' + k + '/qty'] = q * x.volume; });
+  /* ★ 版0517：酢酸リンゲルV注射液は1本1ℓ（12/27 本人確認）。登録が500mLになっていたので、棚卸しの13本が6.5ℓと数えられていた */
+  Object.entries(D).forEach(([k, x]) => { if (!x || !/^酢酸リンゲル/.test(x.name || '') || _vsForm(x) !== 'drip') return; if (+x.volume === 500) up['drugs/' + k + '/volume'] = 1000;
+    if (+x.volume === 500 || +x.volume === 1000) Object.entries(d.movements || {}).forEach(([mk, m]) => { if (m && m.drugId === k && m.type === 'adjust' && +m.qty === 6500 && String(m.memo || '') === '棚卸し（→13本と0ml）') up['movements/' + mk + '/qty'] = 13000; }); });
+  if (Object.keys(up).length) _vfWrite(up);
+}
+function _vtIsMl(d) { return !!d && !_vtLit(d) && !_vtBag(d) && (/^m?l$/i.test(String(d.unit || '').trim()) || (['vial', 'drip'].includes(_vsForm(d)) && +d.volume > 0)); }   // 量の欄が mL の薬か
 function _vtFixQ(name, d) { const f = _vtFixMl(name); if (!f) return ''; if (!d || _vtIsMl(d)) return f; return +d.volume > 0 ? Math.round(f / d.volume * 100) / 100 : ''; }   // 本数で数える薬に「5本」と入れない
 /* 重曹注・ブドウ糖25%：押した分だけ足していくボタン */
 function _vtAddBtns(i, x) { if (!_vfClinic() || !x || !_vtIsMl(x)) return ''; const n = _vtNmN(x.name); if (!/^重曹/.test(n) && !/ブドウ糖.*25%/.test(n)) return '';
@@ -15153,7 +15171,7 @@ function _vtPrintKarteFrom(cowId, checkedIds) {   // 薬品管理ツールの pr
   document.getElementById('vtk-modal')?.remove();
 }
 // 使った量 → 在庫の数え方に直す。本数で数える薬（アンプルなど）に、量を mL で入れたときは 1本の容量で割る
-function _vtUseQty(d, q) { q = +q || 0; if (!d) return q; const f = _vsForm(d); if ((f === 'ampoule' || (d.stockType === 'count' && !f)) && +d.volume > 0 && /^m?l$/i.test(String(d.unit || 'mL').trim())) return Math.round(q / d.volume * 100) / 100; return q; }
+function _vtUseQty(d, q, un) { q = +q || 0; if (!d) return q; const f = _vsForm(d); if (f === 'drip' && +d.volume > 0 && /^本/.test(un || '')) return Math.round(q * d.volume * 100) / 100; if (f === 'drip' && +d.volume > 0 && _vtLit(d)) return Math.round(q * 1000 * 100) / 100; if ((f === 'ampoule' || (d.stockType === 'count' && !f)) && +d.volume > 0 && /^m?l$/i.test(String(d.unit || 'mL').trim())) return Math.round(q / d.volume * 100) / 100; return q; }
 function _vtResetFields(F) { ['vtLarge', 'vtLargeReal', 'vtCode', 'vtPat', 'vtChk', 'vtExtra', 'vtFind', 'vtP', 'vtR', 'vtRin', 'vtRinAuto', 'vtOut', 'vtOutD', 'vtOki', 'vtOkc'].forEach(k => delete F[k]); }
 
 function _vfBlank(keep) {
@@ -15583,7 +15601,7 @@ const VF_CORE = ['ニューフロール450注射液', 'フロルガン', 'レス
    量は体重から g で計算しているのに、昔の版で作った薬品リストには単位が「包」のまま残っていて、「25g」が「25包」と出ていた。
    農場では計算に使う表の単位（g）で出し、記録にも単位を残す。小原の薬品リスト（包で在庫を数える）は書き換えない */
 function _vfUnMis(x) { const P = VF_DRUGS[(x || {}).name] || {}; return !!(x && !x.preset && x.unit === '包' && P.unit === 'g'); }
-function _vfUnit(x) { const P = VF_DRUGS[(x || {}).name] || {}; if (x && P.unit && x.unit !== P.unit && (x.preset || (_vfUnMis(x) && !_vfClinic()))) return P.unit; return (x || {}).unit || ''; }
+function _vfUnit(x) { if (_vtBag(x)) return `本（1本${+x.volume}mL）`; const P = VF_DRUGS[(x || {}).name] || {}; if (x && P.unit && x.unit !== P.unit && (x.preset || (_vfUnMis(x) && !_vfClinic()))) return P.unit; return (x || {}).unit || ''; }
 // 記録に出す単位：記録に残した単位 → 昔「包」で入れた少ない数（2まで）は包のまま → 今の単位
 function _vfGU(g, x) { if (g && g.unit) return g.unit; if (!_vfClinic() && g && +g.qty > 0 && +g.qty <= 2 && x && (x.unitWas === '包' || (x.unit === '包' && !(x.preset && _vfUnit(x) !== '包')))) return '包'; return _vfUnit(x); }
 function _vfSeedDrugs() {
@@ -16259,7 +16277,7 @@ function _nvLine(k, sq) {
   if (!x && _vfClinic()) return '';   // ★ 版0513：小原農場は、薬品のリストにある薬だけ（自動では足さない）
   if (over) return `<div class="dw no"><div class="d"><span class="n"><b>${E(_nvNm(k))}</b><small style="color:#fbbf24">⛔ 生後${VF_AGE_MAX[x.name]}か月を超えたので使えません（説明書）</small></span></div></div>`;
   const nq = x && _vfNoQty(x), un = E((_vfUnit(x) || P.unit || '').replace(/^ml$/, 'mL')), qv = x && !nq ? String(_vfQty(x.name, wt, D && D[5]) || '') : '', dd = D ? D[2] : 1, wd = x ? +x.wdMeat || 0 : 0, R = x && !(D && D[5]) ? (_vfRangeMl(_vfRange(x.name), wt) || _vfBand(P.bd, wt)) : null, mid = x && P.kr ? _vfMidQ(_vfRange(x.name), wt) : null;
-  if (_vfClinic() && k[0] === '@' && !P.ds && !x.usage && !_vfOnsetO(x.name)) return `<div class="dw${on ? ' on' : ''}"><button type="button" class="d${sq ? ' k' : ''}${on ? ' on' : ''}" style="padding-bottom:10px;min-height:46px;height:auto" onclick="nvTap('${k}')"><span class="m">${on ? '✓' : ''}</span><span class="n"><b>${E(_nvNm(k))}</b>${wd ? `<small>🚫 休薬 ${wd}日</small>` : ''}</span>${!on && _vtFixMl(x.name) ? `<span class="q"><b>${E(String(_vtFixQ(x.name, x) || '―'))}${_vtIsMl(x) ? 'mL' : un}</b></span>` : ''}</button></div>${on && !nq ? `<div class="qr"><input class="vf-qty" data-i="${i}" type="number" inputmode="decimal" step="any" value="${E(it.qty)}" placeholder="量" aria-label="${E(_nvNm(k))}の量"><span>${_vtIsMl(x) ? 'mL' : un}</span>${_vfDaySel(i, it, x) || ''}${_vtAddBtns(i, x)}</div>` : ''}`;   // ★ 版0513：説明のない薬（点滴の基剤など）は1行にまとめる
+  if (_vfClinic() && k[0] === '@' && !P.ds && !x.usage && !_vfOnsetO(x.name)) return `<div class="dw${on ? ' on' : ''}"><button type="button" class="d${sq ? ' k' : ''}${on ? ' on' : ''}" style="padding-bottom:10px;min-height:46px;height:auto" onclick="nvTap('${k}')"><span class="m">${on ? '✓' : ''}</span><span class="n"><b>${E(_nvNm(k))}</b>${wd ? `<small>🚫 休薬 ${wd}日</small>` : ''}</span>${!on && _vtFixMl(x.name) ? `<span class="q"><b>${E(String(_vtFixQ(x.name, x) || '―'))}${E(_vtUn(x))}</b></span>` : ''}</button></div>${on && !nq ? `<div class="qr"><input class="vf-qty" data-i="${i}" type="number" inputmode="decimal" step="any" value="${E(it.qty)}" placeholder="量" aria-label="${E(_nvNm(k))}の量"><span>${E(_vtUn(x))}</span>${_vfDaySel(i, it, x) || ''}${_vtAddBtns(i, x)}</div>` : ''}`;   // ★ 版0513：説明のない薬（点滴の基剤など）は1行にまとめる
   const how = on ? '' : D && D[4] != null && D[4] !== '' ? D[4] : dd > 1 ? `${dd}日間 毎日` : NV_ABX.concat(NV_MAIN, NV_SUB, ['ME', 'NE']).includes(k) ? '1回だけ' : '', cr = ((NV_CR[F.dz] || {})[k] || []);
   const act = on && !nq ? `<div class="qr"><input class="vf-qty" data-i="${i}" type="number" inputmode="decimal" step="any" value="${E(it.qty)}" placeholder="量" aria-label="${E(_nvNm(k))}の量"><span>${un}</span>${_vfDaySel(i, it, x) || `<span class="hw">${D && D[4] ? E(D[4]) : '1回だけ'}</span>`}</div>${R && R[1] > R[0] ? _vfQtyBtns(i, R[0], R[1], it.qty, un, P.bd ? (P.bdDay ? '1日' : '1回') : '', mid) : ''}` : '';
   return `<div class="dw${on ? ' on' : ''}"><button type="button" class="d${sq ? ' k' : ''}${on ? ' on' : ''}" onclick="nvTap('${k}')"><span class="m">${on ? '✓' : ''}</span><span class="n"><b>${E(_nvNm(k))}</b>${NV_LONG.includes(k) ? '<span class="lt">ロングタイプ</span>' : ''}${out ? `<small style="color:#fbbf24">${x ? '手元にない' : '薬品のリストにない（押すと戻ります）'}</small>` : ''}${D ? `<small>${E(F.dz === 'geri' && k === 'MA' ? '大腸菌が疑われるときだけ' : D[3])}</small>` : x && (P.ds || x.usage) ? `<small>${E(String(P.ds || x.usage).split('。').slice(0, 2).join('。'))}</small>` : ''}${h ? `<small>⏱ 効き始め：${E(h[0])}</small><small>⏱ ${h[1] === '毎日打つ薬' ? '打つ間隔：毎日' : '続く：' + E(h[1])}</small>` : ''}<small>🚫 休薬 ${P.vetWd && !wd ? '獣医さんの指示で' : (x || {}).wdUnknown ? '説明書を見てください' : wd ? wd + '日' : 'なし'}</small></span>${on ? '' : `<span class="q"><b>${qv ? E(qv) + un : nq ? '適量' : '―'}</b><span>${E(how)}</span></span>`}</button><button type="button" class="i" onclick="nvInfo('${k}')">${n.info === k ? '▲ とじる' : '📖 説明'}</button></div>${act}${on && cr.length ? `<div class="cr">${cr.map(t => '⚠ ' + E(t)).join('<br>')}</div>` : ''}${n.toast && n.toast.k === k ? _nvNai() : ''}${on && !n.mk && k[0] !== '@' ? `<div class="bt"><button type="button" onclick="nvNone('${k}')">この薬がない</button></div>` : ''}${out && x && !(n.toast && n.toast.k === k) ? `<div class="bt"><button type="button" onclick="nvBackTo('${k}')">ある に戻す</button></div>` : ''}${n.info === k ? _nvDet(k) : ''}`;
@@ -17323,7 +17341,7 @@ saveFarmTreat._one = function (again) {
   if (!cow && !calf && !F._ext && !(F.editId && (((_vfData().treatments || {})[F.editId] || {}).cowId === cowId || _vtExtList().some(a => a.id === cowId)))) {   /* ★ 版0515：廃用・出荷した牛の昔の治療も直せる */ alert(`「${cowId}」という牛が見つかりません`); return; }
   { const c = _vfFirstClash(F.items); if (c) { _vfBlockMsg(c + '\n\nどちらかを外してから登録してください。'); return; } }
   F.items = _vfDedupeItems(F.items);   // ★ 版0367：保存の前にも、同じ薬の行を1つにする
-  const items = (F.vet && F.vetDrugs !== 'known') ? [] : F.items.filter(x => x.drugId && (!F.vet || x.man)).map(x => ({ drugId: x.drugId, qty: parseFloat(x.qty) || 0, ...(+x.days > 1 ? { days: +x.days } : {}), ...(_vfClinic() || !(parseFloat(x.qty) > 0) ? {} : (u => u ? { unit: u } : {})((x.unitOf === x.drugId && x.unit) || _vfUnit((_vfData().drugs || {})[x.drugId]))) }));
+  const items = (F.vet && F.vetDrugs !== 'known') ? [] : F.items.filter(x => x.drugId && (!F.vet || x.man)).map(x => ({ drugId: x.drugId, qty: parseFloat(x.qty) || 0, ...(+x.days > 1 ? { days: +x.days } : {}), ...(_vfClinic() ? (_vtBag((_vfData().drugs || {})[x.drugId]) ? { unit: _vfUnit((_vfData().drugs || {})[x.drugId]) } : {}) : !(parseFloat(x.qty) > 0) ? {} : (u => u ? { unit: u } : {})((x.unitOf === x.drugId && x.unit) || _vfUnit((_vfData().drugs || {})[x.drugId]))) }));
   const rxS = F.vet ? _vfRxStartDate(F) : '', rxI = F.vet ? (F.rx || []).filter(x => x.drugId).map(x => ({ drugId: x.drugId, qty: parseFloat(x.qty) || 0, days: Math.max(1, +x.days || 1), ...(+x.per > 1 ? { per: +x.per } : {}) })) : [];
   let _obsOf = '';
   if (!items.length && !F.vet && F.kubun === '治療' && !F.editId) {   // ★ 版0378：薬なし＝体温・ようすだけの記録（続いている治療があれば、その経過としてつなぐ）
@@ -17367,7 +17385,7 @@ saveFarmTreat._one = function (again) {
     const _multi = m => (old.drugs || []).some(g => g && g.drugId === m.drugId && +g.days > 1);   // 何日か続ける薬だけ。1回の薬で在庫の日付が1日ずれている昔の記録は、1回目の分として扱う
     { const dys = [...new Set(Object.values(d.movements || {}).filter(m => m && m.treatId === F.editId && m.type === 'use' && m.date !== old.date && _multi(m)).map(m => m.date).concat(Object.keys(old.done || {}).filter(k => old.done[k])))];   // ★ 版0512：2日目からの分も、直した薬・量で作り直す（前は、まちがえた薬の2日目の分だけ減ったまま残った）
       if (_vfClinic() && dys.length) { Object.entries(d.movements || {}).forEach(([mid, m]) => { if (m && m.treatId === F.editId && m.type === 'use' && m.date !== old.date && _multi(m)) _vtUp['movements/' + mid] = null; });
-        dys.forEach(dt => { const n = diffDays(dt, F.date); (rec.drugs || []).forEach((g, m) => { if (g.drugId && +g.qty > 0 && !g.noStock && n >= 1 && n < (+g.days || 1)) _vtUp['movements/' + _vfDayMov(F.editId, dt, m)] = { drugId: g.drugId, type: 'use', qty: -_vtUseQty((d.drugs || {})[g.drugId], g.qty), date: dt, cowId: rec.cowId, treatId: F.editId, memo: (rec.complaint || '') + `（${n + 1}日目）` }; }); }); } }
+        dys.forEach(dt => { const n = diffDays(dt, F.date); (rec.drugs || []).forEach((g, m) => { if (g.drugId && +g.qty > 0 && !g.noStock && n >= 1 && n < (+g.days || 1)) _vtUp['movements/' + _vfDayMov(F.editId, dt, m)] = { drugId: g.drugId, type: 'use', qty: -_vtUseQty((d.drugs || {})[g.drugId], g.qty, g.unit), date: dt, cowId: rec.cowId, treatId: F.editId, memo: (rec.complaint || '') + `（${n + 1}日目）` }; }); }); } }
     Object.entries(d.movements || {}).forEach(([mid, m]) => { if (m && m.treatId === F.editId && (m.date === old.date || (_vfClinic() && m.type === 'use' && !_multi(m))) && !(('movements/' + mid) in _vtUp)) _vtUp['movements/' + mid] = null; });
     /* ★ 版0515：薬も量も変えていない分は、在庫の出入りにさわらない。
        前は保存のたびに在庫を引き直していたので、昔の治療（在庫を付ける前の記録）や「置き薬から使った」治療は、メモを直しただけで在庫がもう1回分減っていた。もともと在庫を引いていない薬は、量を直しても引かない */
@@ -18219,14 +18237,23 @@ function _beRender() {
       <button onclick="_beMove(${i},1)" style="background:var(--bg3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 7px;cursor:pointer;">↓</button>
       <button onclick="${b.n ? `appAlert('${E(b.orig)} には${b.n}頭いるので消せません。先に別の牛舎へ移してください')` : `_be.list[${i}].del=true;_beRender()`}" style="background:none;border:1px solid ${b.n ? 'var(--border)' : 'var(--danger)'};color:${b.n ? 'var(--muted)' : 'var(--danger)'};border-radius:6px;padding:4px 7px;cursor:pointer;">🗑</button>
     </div>`).join('')}
-    <div style="display:flex;gap:6px;margin:10px 0;"><input id="be-new" placeholder="新しい牛舎の名前" style="flex:1;margin:0;"><button class="btn btn-secondary" style="font-size:12px;padding:6px 12px;" onclick="const v=document.getElementById('be-new').value.trim();if(v){_be.list.push({orig:null,name:v,n:0,del:false});_beRender();}">＋ 足す</button></div>
+    <div style="display:flex;gap:6px;margin:10px 0;"><input id="be-new" value="${E(_be.nw || '')}" oninput="_be.nw=this.value" placeholder="新しい牛舎の名前" style="flex:1;margin:0;"><button class="btn btn-secondary" style="font-size:12px;padding:6px 12px;" onclick="const v=document.getElementById('be-new').value.trim();if(v){_be.list.push({orig:null,name:v,n:0,del:false});_be.nw='';_beRender();}">＋ 足す</button></div>
     <label style="display:flex;gap:8px;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--text);margin-bottom:12px;"><input type="checkbox" ${_be.hideEmpty ? 'checked' : ''} onchange="_be.hideEmpty=this.checked" style="width:20px;height:20px;"> 0頭の牛舎は隠す（たたむ）</label>
     <button class="btn btn-primary" style="width:100%;" onclick="saveBarnEditor()">保存する</button>
   </div>`;
   document.body.appendChild(w);
 }
 function _beMove(i, d) { const j = i + d; if (j < 0 || j >= _be.list.length) return; const L = _be.list; [L[i], L[j]] = [L[j], L[i]]; _beRender(); }
+/* ★ 版0516：牛舎の名前を変えたのと同じころに、ほかの端末が古い名前の牛舎へ牛を移すと、消えたはずの古い牛舎がその牛だけ入って戻ってきた。変えた名前を覚えておき、古い名前の移動を新しい名前にする（同じ名前の牛舎をまた作ったときは、さわらない） */
+function healBarnNames() {
+  const L = farmTargets && Array.isArray(farmTargets._barnRen) ? farmTargets._barnRen : [], B = farmTargets && Array.isArray(farmTargets._barns) ? farmTargets._barns : []; if (!L.length || !B.length) return 0;
+  const to = n => { let x = n, k = 0; while (!B.includes(x) && k++ < 9) { const r = L.filter(z => z.a === x).pop(); if (!r) break; x = r.b; } return B.includes(x) ? x : n; }; let n = 0;
+  [...cows, ...(retiredCows || [])].forEach(c => (c.events || []).forEach(e => { if (e && e.type === 'move' && e.to && !B.includes(e.to)) { const x = to(e.to); if (x !== e.to) { e.to = x; c._mt = Date.now(); n++; } } }));
+  calves.forEach(c => (c.moves || []).forEach(m => { if (m && m.to && !B.includes(m.to)) { const x = to(m.to); if (x !== m.to) { m.to = x; c._mt = Date.now(); n++; } } }));
+  if (n) _barnsCache = null; return n;
+}
 async function saveBarnEditor() {
+  { const v = String((document.getElementById('be-new') || {}).value || '').trim(); if (v) { _be.nw = ''; const e = document.getElementById('be-new'); if (e) e.value = ''; if (!_be.list.some(b => !b.del && String(b.name).trim() === v)) _be.list.push({ orig: null, name: v, n: 0, del: false }); } }   // ★ 版0516：名前を打って「追加」を押さずに保存しても、足す（前は何も言わずに消えていた）
   let keep = _be.list.filter(b => !b.del).map(b => ({ ...b, name: String(b.name || '').trim() }));
   if (keep.some(b => !b.name)) { appAlert('名前が空の牛舎があります'); return; }
   /* ★ 版0357：名前をほかの牛舎と同じにしたら「1つにまとめる」。
@@ -18256,6 +18283,7 @@ async function saveBarnEditor() {
     cows.concat(retiredCows || []).forEach(c => (c.events || []).forEach(e => { if (e.type === 'move' && ren[e.to]) e.to = ren[e.to]; }));
     calves.forEach(c => (c.moves || []).forEach(mv => { if (ren[mv.to]) mv.to = ren[mv.to]; }));
   }
+  if (Object.keys(ren).length) { const lim = Date.now() - 60 * 86400000; farmTargets._barnRen = [...(Array.isArray(farmTargets._barnRen) ? farmTargets._barnRen : []).filter(x => x && x.at > lim), ...Object.entries(ren).map(([a, b]) => ({ a, b, at: Date.now() }))].slice(-40); }   // ★ 版0516
   farmTargets._barns = names; farmTargets._barnsAt = Date.now(); _barnsCache = null;   // ★ 版0461：いつ直したかを残す（ほかの端末の古い一覧に押し戻されないように）
   // ★ 版0357：はじめの設定（産室・戻す牛舎・子牛がいる牛舎）に書いてある名前も、変えた・まとめた先の名前にそろえる
   if (Object.keys(ren).length) { try { const fs = JSON.parse(_store.getItem('farmSettings') || 'null'); if (fs) { let ch = false; const mp = a => (Array.isArray(a) ? [...new Set(a.map(x => ren[x] || x))] : a);
@@ -27751,6 +27779,8 @@ function embryoResultIndex(){
     });
   });
 
+  (typeof embryoInventory!=='undefined'?embryoInventory:[]).forEach(inv => (inv.history||[]).filter(h => h.type==='discard').forEach(h => {   // ★ 版0516：廃棄した胚は「未移植」ではなく「廃棄」と出す（在庫に残っているように見えた）
+    const m = String(h.memo||''); [...new Set([...(m.match(new RegExp(ANY_LIC_RE + '[A-Za-z0-9\\-]+', 'g')) || []), ...(m.match(/\d{2}[A-L]\d{2}B\d+-\d+/g) || []), ...[...m.matchAll(/(?:^|[（(\s・])(R\d+-\d{4})/g)].map(x => FARM.license + x[1])])].forEach(no => { if (!idx[no]) idx[no] = { result: null, date: h.date||'', cowId: null, recipientLabel: '', source: 'discard' }; }); }));
   _embResultCache = idx;
   return idx;
 }
@@ -27765,6 +27795,7 @@ function embResultBadge(no){
   if (hit.result==='pos') return `<span title="${tip}" style="color:var(--accent);font-weight:900;font-size:15px;">＋</span><span style="font-size:9px;color:var(--muted);margin-left:3px;">${who}</span>`;
   if (hit.result==='neg') return `<span title="${tip}" style="color:var(--danger);font-weight:900;font-size:15px;">−</span><span style="font-size:9px;color:var(--muted);margin-left:3px;">${who}</span>`;
   // embryoInventoryのtransfer（譲渡のみ、まだ移植されていない）は「妊鑑待ち」ではなく「譲渡済み」と表示
+  if (hit.source === 'discard') return `<span title="${fmtDate(hit.date)}" style="color:var(--muted);font-size:11px;">廃棄</span>`;
   if (hit.source === 'inventory_transfer') return `<span title="${tip}" style="color:var(--muted);font-size:11px;">譲渡済み</span><span style="font-size:9px;color:var(--muted);margin-left:3px;">${who}</span>`;
   return `<span title="${tip}" style="color:var(--warn);font-size:11px;">妊鑑待ち</span><span style="font-size:9px;color:var(--muted);margin-left:3px;">${who}</span>`;
 }
@@ -30595,6 +30626,20 @@ function _embNoWhere(no, exRec, exInv) {   // その番号が、ほかの採卵�
 function _colInvOf(rec) {   // その採卵記録の在庫の行（凍結・新鮮）。前の記録には印がないので、ロットと採卵日で見る（同じロット・日の採卵がほかにあるときはドナーも見る）
   const L = rec.lot || rec.date, nm = rec.isExternal ? `${rec.externalFarmer || ''} ${rec.externalCowName || ''}` : (cowDisplayName(rec.donorId) || rec.donorId), twin = (collectionRecordsNew || []).some(r => r.id !== rec.id && (r.lot || r.date) === L && r.date === rec.date);
   return (embryoInventory || []).filter(e => e.colRecId ? e.colRecId === rec.id : e.lot === L && e.collectionDate === rec.date && (!twin || !e.dam || e.dam === nm) && (e.history || []).some(h => h.type === 'selfcollect' || h.type === 'restock')); }
+/* ★ 版0516：採卵記録から作る在庫の行は、番号（id）を採卵記録と胚番号から決める。前はその場で適当な番号を付けていたので、2台がほぼ同時に作ると同じ採卵の在庫が2行できた（26F22B1 が16本ずつ2行になっていた） */
+function _colInvId(rec, k) { const id = 'cv_' + rec.id + '_' + String(k || '').replace(/[^\w\-]/g, ''); return embryoInventory.some(e => e.id === id) ? Math.random().toString(36).slice(2) : id; }
+/* ★ 版0516：小原農場：26F22B1（みなと×幸泉）の二重を1つにまとめる。0032 は凍結時に破損して破棄、タンクの残りは 0025・0027 の2本（12/27 本人確認）。
+   2行がそろっている端末でだけ動く。使った記録は1件も捨てずに片方へ集め、残りは入庫−出庫で出す。足す記録は端末によらず同じ中身なので、2台で動いても二重にならない */
+function fix26F22B1() {
+  if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara')) return 0;
+  const g = id => embryoInventory.find(e => e && e.id === id), a = g('5s7o9weso08'), b = g('a2m2kd46n5j'); let n = 0;
+  if (a && b && a.lot === '26F22B1' && b.lot === '26F22B1' && a.type === 'frozen' && b.type === 'frozen') {
+    const H = a.history = a.history || [], has = new Set(H.map(h => JSON.stringify(h))); (b.history || []).forEach(h => { if (h.type !== 'selfcollect' && !has.has(JSON.stringify(h))) H.push(h); });
+    if (!H.some(h => ['use', 'transfer', 'discard'].includes(h.type) && _memoHasNo(h.memo, '01L237R8-0032'))) H.push({ date: '2026-06-22', type: 'discard', count: 1, memo: '胚番号:01L237R8-0032 凍結時に破損して破棄' });
+    H.sort((x, y) => String(x.date).localeCompare(String(y.date))); a.stock = Math.max(0, _embStockOf(a)); embryoInventory = embryoInventory.filter(e => e !== b); n++; }
+  [['3csm7funomi', 'r3x048bcl8'], ['y2m68djow69', 'gnsa6u1yedr'], ['6heh2g1jdbs', 'o92rayqcm8k'], ['2fikpzmhddp', '4yna8uv2ixd'], ['kyv32n7h228', '5jwgqu9le5k'], ['qdut5ukyds9', 'ou72zub0wvh'], ['xbl58apv9j', 'r94z3v66s9']].forEach(([k, d]) => { const x = g(k), y = g(d); if (x && y && x.lot === '26F22B1' && y.lot === '26F22B1' && JSON.stringify((x.history || []).map(h => h.memo)) === JSON.stringify((y.history || []).map(h => h.memo))) { embryoInventory = embryoInventory.filter(e => e !== y); n++; } });
+  return n;
+}
 function _sameDonor(a, b) { return !!a.isExternal === !!b.isExternal && (a.isExternal ? (a.externalFarmer || '') === (b.externalFarmer || '') && (a.externalCowName || '') === (b.externalCowName || '') && (a.externalBreed || '黒毛') === (b.externalBreed || '黒毛') : (a.donorId || '') === (b.donorId || '')); }
 function _colBreed(rec) { return rec.isExternal ? (rec.externalBreed || '黒毛') : (((cows.find(c => c.id === rec.donorId) || (retiredCows || []).find(c => c.id === rec.donorId)) || {}).breed || '黒毛'); }
 function _embStockOf(e) { return (e.history || []).reduce((s, h) => s + (['restock', 'carryover', 'selfcollect'].includes(h.type) ? 1 : -1) * (Number(h.count != null ? h.count : h.qty) || 0), 0); }
@@ -30973,7 +31018,7 @@ function saveCollection() {
         });
       }
       const invItem = {
-        id: Math.random().toString(36).slice(2),
+        id: _colInvId(rec, 'fz'),
         sire: sire||'', dam: donorName, lot: lot||date,
         type: 'frozen', breed: donorBreed, stage: frozenEmbryos[0]?.stage||'',
         stock: totalCount, alertThreshold: 2, noAlert: false,
@@ -31038,9 +31083,9 @@ function saveCollection() {
           // 外部採卵：譲受→譲渡（向こうの牛へ移植）
           const donorName = `${rec.externalFarmer||''} ${rec.externalCowName||''}`;
           embryoInventory.push({
-            id: Math.random().toString(36).slice(2),
+            id: _colInvId(rec, embryoNo),
             sire: sire||'', dam: donorName, lot: lot||date,
-            type: 'fresh', breed: '褐毛', stage: fe.stage||'',
+            type: 'fresh', breed: _colBreed(rec), stage: fe.stage||'',
             stock: 0, alertThreshold: 0, noAlert: false, collectionDate: date,
             history: [
               { date, type:'restock', count:1, memo:`外部採卵 譲受 🌱新鮮胚 ${freshNo}` },
@@ -31051,9 +31096,9 @@ function saveCollection() {
           // 自農場採卵：生産→譲渡（他農家へ）
           const donorName = cowDisplayName(donorId)||donorId;
           embryoInventory.push({
-            id: Math.random().toString(36).slice(2),
+            id: _colInvId(rec, embryoNo),
             sire: sire||'', dam: donorName, lot: lot||date,
-            type: 'fresh', breed: cows.find(c=>c.id===donorId)?.breed||'黒毛', stage: fe.stage||'',
+            type: 'fresh', breed: _colBreed(rec), stage: fe.stage||'',
             stock: 0, alertThreshold: 0, noAlert: false, collectionDate: date,
             history: [
               { date, type:'selfcollect', count:1, memo:`採卵 🌱新鮮胚 ${freshNo}` },
@@ -31119,9 +31164,9 @@ function saveCollection() {
       );
       if (!invItem) {
         invItem = {
-          id: Math.random().toString(36).slice(2),
+          id: _colInvId(rec, 'fz'),
           sire: sire||'', dam: cowDisplayName(donorId)||donorId, lot: lot||date,
-          type: 'frozen', breed: cows.find(c=>c.id===donorId)?.breed||'黒毛', stage: fe.stage||'',
+          type: 'frozen', breed: _colBreed(rec), stage: fe.stage||'',
           stock: 0, alertThreshold: 2, noAlert: false,
           collectionDate: date, history: [], embryoDetails: [],
         };
@@ -31145,8 +31190,8 @@ function saveCollection() {
       // ★ 2026/11/24：他農家の牛へ移植（翌日）→ 在庫は「生産→譲渡」で記録（新鮮胚を他農家へ渡したときと同じ）
       const o = ce.ofRecip, tDate = addDays(date, 1);
       const already = embryoInventory.some(inv => inv.lot === (lot||date) && inv.collectionDate === date && inv.type === 'fresh' && (inv.history || []).some(h => String(h.memo || '').includes(ceEmbryoNo)));
-      if (!already) embryoInventory.push({ id: Math.random().toString(36).slice(2), sire: sire||'', dam: rec.isExternal ? `${rec.externalFarmer||''} ${rec.externalCowName||''}` : (cowDisplayName(donorId)||donorId), lot: lot||date,
-        type: 'fresh', breed: rec.isExternal ? '褐毛' : (cows.find(c=>c.id===donorId)?.breed||'黒毛'), stage: ce.cultureStage||ce.stage||'', stock: 0, alertThreshold: 0, noAlert: false, collectionDate: date,
+      if (!already) embryoInventory.push({ id: _colInvId(rec, ceEmbryoNo), sire: sire||'', dam: rec.isExternal ? `${rec.externalFarmer||''} ${rec.externalCowName||''}` : (cowDisplayName(donorId)||donorId), lot: lot||date,
+        type: 'fresh', breed: _colBreed(rec), stage: ce.cultureStage||ce.stage||'', stock: 0, alertThreshold: 0, noAlert: false, collectionDate: date,
         history: [ { date, type: rec.isExternal ? 'restock' : 'selfcollect', count: 1, memo: `${rec.isExternal ? '外部採卵 譲受' : '採卵'} 🌱新鮮培養胚 ${ceEmbryoNo}` },
                    { date: tDate, type: 'transfer', count: 1, cowId: null, memo: `譲渡 ${ceEmbryoNo}（譲渡先: ${o.farm}/${o.id}）` } ] });
     } else if (ce.cultureResult === 'et' && ce.recipientId) {
@@ -31293,7 +31338,7 @@ function _processFreshEtNow(rec, fe, embryoNo, colDate, embryoTypeLabel, embryoN
       hist.push({ date: invDate, type:'use', count:1, cowId: fe.recipientId, memo:`移植 ${embryoNo2}（2卵目）` });
     }
     const invItem = {
-      id: Math.random().toString(36).slice(2),
+      id: _colInvId(rec, embryoNo),
       sire: rec.sire||'', dam: donorName, lot: rec.lot||rec.date,
       type: 'fresh', breed: donorBreed, stage: fe.stage||'',
       stock: 0, alertThreshold: 0, noAlert: false,
@@ -31414,9 +31459,9 @@ function _processFreshToFreeze(rec, fe, embryoNo, date, lot) {
 
   if (!invItem) {
     invItem = {
-      id: Math.random().toString(36).slice(2),
+      id: _colInvId(rec, 'fz'),
       sire: rec.sire||'', dam: donorName, lot: lot||date,
-      type: 'frozen', breed: cows.find(c=>c.id===rec.donorId)?.breed||'黒毛', stage: finalStage,
+      type: 'frozen', breed: _colBreed(rec), stage: finalStage,
       stock: 0, alertThreshold: 2, noAlert: false,
       collectionDate: date, history: [],
       embryoDetails: [],
@@ -31449,9 +31494,9 @@ function _processFreshToFreezeWithNo(rec, fe, embryoNo, caneNo, date, lot) {
   );
   if (!invItem) {
     invItem = {
-      id: Math.random().toString(36).slice(2),
+      id: _colInvId(rec, 'fz'),
       sire: rec.sire||'', dam: donorName, lot: lot||date,
-      type: 'frozen', breed: cows.find(c=>c.id===rec.donorId)?.breed||'黒毛', stage: finalStage,
+      type: 'frozen', breed: _colBreed(rec), stage: finalStage,
       stock: 0, alertThreshold: 2, noAlert: false,
       collectionDate: date, history: [],
       embryoDetails: [],
@@ -38745,6 +38790,7 @@ function saveHistoryEdit() {
   /* ★ 版0515：その記録が牛の授精・移植のものなら、日付を直したとき、牛の記録・授精簿・妊鑑の予定も一緒に動かす（在庫だけ日付が変わると、授精簿と合わなくなり、あとで使用がもう1回足された） */
   if (h.cowId && h.date !== newDate && !wasIn && !isIn) { const et = kind === 'embryo', c = cows.find(x => x.id === h.cowId), nm = et ? ((String(h.memo || '').match(/(?:胚番号:|移植 )([\w\-]+)/) || [])[1] || '') : item.name;
     const ev = c && nm && (c.events || []).find(e => e && (et ? _INS_ET : _INS_AI).includes(e.type) && e.date === h.date && (et ? _memoHasNo(e.memo, nm) : _insNmOf(e.memo, et) === nm)); if (ev) _moveInsem(c.id, et, h.date, newDate, { ev }); }
+  if (h.extId && !wasIn && !isIn) { const r = _extAI().find(x => x.id === h.extId); if (r && (r.date !== newDate || +r.count !== newCount)) { r.date = newDate; r.count = newCount; r._mt = Date.now(); } }   // ★ 版0516：よその牛への授精の分は、外部授精簿の日付・本数も一緒に直す
   h.date  = newDate;
   h.count = newCount;
   h.type  = newType;
@@ -40737,13 +40783,12 @@ function saveSemen() {
   }
   // 種雄牛名が変わった場合→cow.eventsと授精簿のmemoを更新
   if (id && oldName && oldName !== name) {
-    cows.forEach(cow => {
-      (cow.events||[]).forEach(ev => {
-        if (ev.memo && ev.memo.includes('精液:'+oldName)) {
-          ev.memo = ev.memo.replace('精液:'+oldName, '精液:'+name);
-        }
-      });
-    });
+    /* ★ 版0516：名前はぴったり同じものだけ直す（前は「幸泉」を直すと「幸泉○○」まで書きかわった）。外部授精簿・採卵記録・廃用した牛の記録も一緒に直す（前は古い名前が残り、証明書や照合が合わなくなった） */
+    const _rx = new RegExp('精液:' + oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s*(?:[／/]|$))', 'g'), _mt = Date.now();
+    [...cows, ...(retiredCows || [])].forEach(cow => (cow.events || []).forEach(ev => { if (ev.memo && _rx.test(ev.memo)) { _rx.lastIndex = 0; ev.memo = ev.memo.replace(_rx, () => '精液:' + name); cow._mt = _mt; } _rx.lastIndex = 0; }));
+    _extAI().forEach(r => { if (r.semenId === id || (!r.semenId && r.sire === oldName)) { r.sire = name; r._mt = _mt; } });
+    (donorAIRecords || []).forEach(r => { if (r.semenName === oldName) r.semenName = name; });
+    collectionRecordsNew.forEach(r => { let h = 0; (r.aiDates || []).forEach(a => { if (a.semen === oldName) { a.semen = name; h = 1; } }); if (r.sire === oldName && !r.isExternal) { _colInvOf(r).forEach(e => { if (e.sire === oldName) e.sire = name; }); r.sire = name; h = 1; } if (h) r._mt = _mt; });
     insemBookRecords.forEach(r => {
       if (r.s === oldName) r.s = name;
     });
@@ -41002,7 +41047,7 @@ function _semRankFor(breed) {   // よく使う順（最近3か月 → 1年 → 
 }
 function openExtAI(id) {
   const r = id ? _extAI().find(x => x.id === id) : null;
-  _xF = r ? Object.assign({ _id: r.id, day: 2, q: '', more: false }, JSON.parse(JSON.stringify(r))) : { day: 0, date: today(), time: new Date().getHours() < 12 ? 0 : 1, farm: (farmTargets._extLastFarm || ''), nid: '', name: '', dob: '', breed: '', regOrg: '', regNo: '', sire: '', semenId: '', count: 1, op: '', memo: '', sq: '', more: false };
+  _xF = r ? Object.assign({ _id: r.id, _o: JSON.parse(JSON.stringify(r)), day: 2, q: '', more: false }, JSON.parse(JSON.stringify(r))) : { day: 0, date: today(), time: new Date().getHours() < 12 ? 0 : 1, farm: (farmTargets._extLastFarm || ''), nid: '', name: '', dob: '', breed: '', regOrg: '', regNo: '', sire: '', semenId: '', count: 1, op: '', memo: '', sq: '', more: false };
   let w = document.getElementById('extai-modal');
   if (!w) { w = document.createElement('div'); w.id = 'extai-modal'; w.className = 'modal-overlay open'; w.style.zIndex = '9300'; document.body.appendChild(w); }
   w.classList.add('open'); _extDraw();
@@ -41074,14 +41119,20 @@ function saveExtAI() {
     regOrg: String(F.regOrg || '').trim() || regOrgByBreed(F.breed || ''), regNo: String(F.regNo || '').trim(), sire, semenId: s ? s.id : '', count: cnt, n: F.n || '', q: F.q || '', op: String(F.op || '').trim(), memo: String(F.memo || '').trim(),
     certAt: F.certAt || '', preg: F.preg || '', pregDate: F.pregDate || '', _mt: Date.now() };
   const L = _extAI(), i = L.findIndex(x => x.id === rec.id);
+  if (F._id && i < 0) { if (err) err.textContent = 'この記録は、ほかの端末で消されています。'; return; }
+  /* ★ 版0516：直していない欄は、いまの記録の値のままにする。前は開いたときの値で全部を上書きしていたので、開いている間にほかの端末が入れた証明書番号・妊鑑の結果・「証明書を出した」が消えていた */
+  if (F._id && F._o) { const cur = L[i], o = F._o, one = k => String(F[k] ?? '') === String(o[k] ?? ''); Object.keys(rec).forEach(k => { if (['id', '_mt', 'sire', 'semenId'].includes(k)) return; if (one(k)) { if (cur[k] !== undefined) rec[k] = cur[k]; } }); if (one('semenId') && one('sire')) { rec.sire = cur.sire; rec.semenId = cur.semenId; } Object.keys(cur).forEach(k => { if (!(k in rec)) rec[k] = cur[k]; }); }
+  const _keepInv = i >= 0 && ['sire', 'semenId', 'count', 'date', 'op'].every(k => String(L[i][k] ?? '') === String(rec[k] ?? ''));   // 精液・本数・日付・術者が同じなら、在庫にはさわらない
   // 精液の在庫：前の分を戻してから、今の分を引く（在庫を数える種だけ数字が出る）
-  semenInventory.forEach(x => { const j = (x.history || []).findIndex(h => h.extId === rec.id); if (j >= 0) { x.stock = (Number(x.stock) || 0) + (Number(x.history[j].count) || 0); x.history.splice(j, 1); } });
-  if (s) { s.history = s.history || []; s.history.push({ date: rec.date, type: rec.op ? 'transfer' : 'use', count: cnt, usage: 'よそAI', memo: `${rec.farm} ${rec.name || rec.nid}`, extId: rec.id }); s.stock = (Number(s.stock) || 0) - cnt; }
+  if (!_keepInv) semenInventory.forEach(x => { const j = (x.history || []).findIndex(h => h.extId === rec.id); if (j >= 0) { x.stock = (Number(x.stock) || 0) + (Number(x.history[j].count) || 0); x.history.splice(j, 1); } });
+  if (_keepInv) semenInventory.forEach(x => (x.history || []).forEach(h => { if (h.extId === rec.id) h.memo = `${rec.farm} ${rec.name || rec.nid}`; }));
+  const s2 = _keepInv ? null : rec.semenId ? semenInventory.find(x => x.id === rec.semenId) : null;
+  if (s2) { const s = s2, cnt = +rec.count || 1; s.history = s.history || []; s.history.push({ date: rec.date, type: rec.op ? 'transfer' : 'use', count: cnt, usage: 'よそAI', memo: `${rec.farm} ${rec.name || rec.nid}`, extId: rec.id }); s.stock = (Number(s.stock) || 0) - cnt; }
   if (i >= 0) L[i] = rec; else L.push(rec);
   const K = farmTargets._extCows = farmTargets._extCows || {}; K[nid] = { name: rec.name, dob: rec.dob, breed: rec.breed, regOrg: rec.regOrg, regNo: rec.regNo, farm: rec.farm };
   farmTargets._extLastFarm = rec.farm;
   save(); closeExtAI(); try { renderExtAIList(); } catch (e) {} try { renderSemen(); } catch (e) {}
-  try { appAlert(`記録しました：${rec.farm} ${rec.name || rec.nid}（${sire} ${cnt}本）\n授精簿 → 🚗 外部授精簿 → 💉 授精 から授精証明書を出せます`); } catch (e) {}
+  try { appAlert(`記録しました：${rec.farm} ${rec.name || rec.nid}（${rec.sire} ${rec.count}本）\n授精簿 → 🚗 外部授精簿 → 💉 授精 から授精証明書を出せます`); } catch (e) {}
 }
 async function delExtAI(id) {
   if (!(await appConfirm('このよその牛への授精の記録を消しますか？'))) return;
@@ -41431,19 +41482,15 @@ function normDate(s) {
 function importFatteningCSV(input) {
   const file = input.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
+  file.arrayBuffer().then(async buf => {
     try {
-      const text = e.target.result;
-      // BOM除去
-      const clean = text.replace(/^\uFEFF/, '');
-      const lines = clean.split(/\r?\n/).filter(l => l.trim());
+      const lines = await _fatFileRows(buf);   // ★ 版0516：Excelで保存したCSV（Shift_JIS）も読む。前は文字化けして「ヘッダー行が見つかりません」になっていた
 
       // ヘッダー行を探す（「個体識別番号」または「父」を含む行）
       let headerIdx = -1;
       let headers = [];
       for (let i = 0; i < Math.min(10, lines.length); i++) {
-        const cols = parseCSVLine(lines[i]);
+        const cols = lines[i].map(c => c.normalize('NFKC').replace(/\s/g, ''));
         if (cols.some(c => c.includes('個体識別') || (c.includes('父') && c.length <= 4))) {
           headerIdx = i;
           headers = cols.map(c => c.trim());
@@ -41451,7 +41498,7 @@ function importFatteningCSV(input) {
         }
       }
       if (headerIdx === -1) {
-        document.getElementById('fat-import-status').innerHTML = '<span style="color:var(--danger);">⚠ ヘッダー行が見つかりません。3行目にカラム名があるCSVを使用してください。</span>';
+        document.getElementById('fat-import-status').innerHTML = '<span style="color:var(--danger);">⚠ ヘッダー行が見つかりません。「個体識別番号」の列名があるCSV・Excelを選んでください。</span>';
         return;
       }
 
@@ -41459,18 +41506,18 @@ function importFatteningCSV(input) {
       const idx = {
         farmer: headers.findIndex(h => h.includes('農業者') || h.includes('生産者')),
         nationalId: headers.findIndex(h => h.includes('個体識別')),
-        sire: headers.findIndex(h => h === '父' || h === '父名'),
-        dam: headers.findIndex(h => h === '母' || h === '母名'),
-        grandsire: headers.findIndex(h => h === '母の父' || (h.includes('祖父') && !h.includes('曽') && !h.includes('母の祖父'))),
-        greatgrandsire: headers.findIndex(h => h.includes('曽祖父') || h === '母の祖父'),
+        sire: headers.findIndex(h => /^父(名|牛|牛名|牛名号)?$/.test(h)),
+        dam: headers.findIndex(h => /^母(名|牛|牛名|牛名号)?$/.test(h)),
+        grandsire: headers.findIndex(h => /^母(牛)?の父(牛)?$/.test(h) || (h.includes('祖父') && !h.includes('曽') && !h.includes('母の祖父'))),
+        greatgrandsire: headers.findIndex(h => h.includes('曽祖父') || h === '母の祖父' || /^祖母の父(牛)?$/.test(h)),
         sex: headers.findIndex(h => h.includes('性別')),
-        slaughterDate: headers.findIndex(h => h.includes('屠畜') || h.includes('と畜') || h.includes('販売日') || h.includes('処理日')),
-        dob: headers.findIndex(h => h.includes('生年月日')),
+        slaughterDate: (() => { const a = headers.findIndex(h => /[屠と]畜(日|年月日)|^[屠と]畜$/.test(h)); return a >= 0 ? a : headers.findIndex(h => /販売日|処理日|出荷日(?!齢)|[屠と]畜/.test(h)); })(),
+        dob: headers.findIndex(h => /生年月日|出生日|誕生日/.test(h)),
         age: headers.findIndex(h => h.includes('月齢')),
-        weight: headers.findIndex(h => h === '枝重' || h.includes('枝重') || h.includes('枝肉重量')),
+        weight: headers.findIndex(h => /枝重|枝肉(総)?重量/.test(h) && !/単価|金額/.test(h)),   // ★ 版0517：「枝重単価」を枝重として読まない
         yieldGrade: headers.findIndex(h => h === '歩留' && headers.indexOf(h) < 20),
         yieldRate: headers.findIndex(h => h.includes('歩留率') || h.includes('歩留まり') || h.includes('歩留基準値')),
-        bms: headers.findIndex(h => h.includes('ＢＭＳ') || h === 'BMS'),
+        bms: headers.findIndex(h => /BMS|B\.M\.S/i.test(h)),
         meatGrade: headers.findIndex(h => h === '等級' || h === '格付' || (h.includes('等級') && headers.indexOf(h) < 30)),
         slaughterDays: headers.findIndex(h => h.includes('出荷日齢')),
         carcassNo: headers.findIndex(h => h.includes('枝肉番号') || h.includes('枝肉No')),
@@ -41478,27 +41525,28 @@ function importFatteningCSV(input) {
         unitPrice: headers.findIndex(h => h === '単価' || h.includes('単価')),
         amount: headers.findIndex(h => h === '金額' || h.includes('金額') || h.includes('税込価格') || h.includes('取引価格')),
         loin: headers.findIndex(h => h.includes('ロース') || h.includes('胸最長筋')),
-        baraThick: headers.findIndex(h => h.includes('ばら厚') || h === 'ばら' || h.includes('ばらの厚')),
-        fatThick: headers.findIndex(h => h.includes('脂肪厚') || h.includes('皮下脂肪')),
+        baraThick: headers.findIndex(h => /^(ばら|バラ)$|(ばら|バラ)の?厚/.test(h)),
+        fatThick: headers.findIndex(h => /脂肪の?厚|皮下脂肪/.test(h)),
         marbling: headers.findIndex(h => h.includes('脂肪交雑')),
         calfName: headers.findIndex(h => h === '名号'),
       };
 
       const selectedBreed = document.getElementById('fat-breed-selected')?.value || '褐毛';
 
-      let added = 0, skipped = 0;
+      let added = 0, skipped = 0, filled = 0, same = 0, cur = ''; const diffs = [], odd = [], fresh = [];
+      const LB = { age: '月齢', weight: '枝重', yieldRate: '歩留率', bms: 'BMS', slaughterDays: '出荷日齢', liveWeight: '生体重', unitPrice: '単価', amount: '金額', loin: 'ロース', baraThick: 'ばら厚', fatThick: '脂肪厚', marbling: '脂肪交雑' };
+      const num = (cols, k, int) => { const v = cols[idx[k]], n = _csvNum(v, int); if (n == null && /\d/.test(String(v || '').normalize('NFKC')) && !/^[\s¥\\]*0*\.?0*\D*$/.test(String(v).normalize('NFKC'))) odd.push(`${cur.slice(-5, -1)}-${cur.slice(-1)}：${LB[k] || k}「${String(v).trim()}」`); return n; };   // 「6..4」「.7.2」のような打ちまちがいは、6や0.7と読まずに知らせる
       // 最新のfatteningRecordsから重複チェック用セットを構築
       // ★ 版0403：同じ牛（個体識別番号）は1回しか出荷されないので、番号だけで重複を見る（前は番号＋日付で見ていたので、と畜日と出荷日が数日ちがうと二重に入った）
-      const existingIds = new Set(fatteningRecords.map(r => String(r.nationalId || '').replace(/\D/g, '')).filter(Boolean));
+      const byNid = new Map(); fatteningRecords.forEach(r => { const n = _fatNid(r.nationalId); if (n && !byNid.has(n)) byNid.set(n, r); });
+      try { armUndo('枝肉成績のCSVを取り込みました'); } catch (e) {}
 
       for (let i = headerIdx + 1; i < lines.length; i++) {
-        const cols = parseCSVLine(lines[i]);
+        const cols = lines[i];
         if (cols.length < 5) continue;
-        const nationalId = idx.nationalId >= 0 ? cols[idx.nationalId]?.trim() : '';
-        if (!nationalId || nationalId.length < 8) { skipped++; continue; }
-        const slaughterDate = idx.slaughterDate >= 0 ? cols[idx.slaughterDate]?.trim() : '';
-        const key = String(nationalId).replace(/\D/g, '');
-        if (existingIds.has(key)) { skipped++; continue; }
+        const key = _fatNid(idx.nationalId >= 0 ? cols[idx.nationalId] : ''), nationalId = key;
+        if (key.length !== 10) { skipped++; continue; } cur = key;
+        const slaughterDate = idx.slaughterDate >= 0 ? _csvDate(cols[idx.slaughterDate]) : '';
 
         const rec = {
           id: Math.random().toString(36).slice(2),
@@ -41511,50 +41559,91 @@ function importFatteningCSV(input) {
           greatgrandsire: idx.greatgrandsire >= 0 ? cols[idx.greatgrandsire]?.trim() : '',
           sex: idx.sex >= 0 ? cols[idx.sex]?.trim() : '',
           slaughterDate,
-          dob: idx.dob >= 0 ? cols[idx.dob]?.trim() : '',
-          age: idx.age >= 0 ? parseFloat(cols[idx.age]) || null : null,
-          weight: idx.weight >= 0 ? parseFloat(cols[idx.weight]) || null : null,
+          dob: idx.dob >= 0 ? _csvDate(cols[idx.dob]) : '',
+          age: idx.age >= 0 ? num(cols, 'age') : null,
+          weight: idx.weight >= 0 ? num(cols, 'weight') : null,
           yieldGrade: idx.yieldGrade >= 0 ? cols[idx.yieldGrade]?.trim() : '',
-          yieldRate: idx.yieldRate >= 0 ? parseFloat(cols[idx.yieldRate]) || null : null,
-          bms: idx.bms >= 0 ? parseInt(cols[idx.bms]) || null : null,
+          yieldRate: idx.yieldRate >= 0 ? num(cols, 'yieldRate') : null,
+          bms: idx.bms >= 0 ? num(cols, 'bms', 1) : null,
           // 歩留等級(A/B) + 肉質等級(1-5) を結合して「A4」「A3」形式で保存
           meatGrade: (() => {
-            const yg = idx.yieldGrade >= 0 ? (cols[idx.yieldGrade]||'').trim() : '';
-            let mg = idx.meatGrade >= 0 ? String(cols[idx.meatGrade]||'').trim() : '';
+            const yg = idx.yieldGrade >= 0 ? (cols[idx.yieldGrade]||'').normalize('NFKC').trim() : '';
+            let mg = idx.meatGrade >= 0 ? String(cols[idx.meatGrade]||'').normalize('NFKC').trim() : '';
             mg = mg.replace(/[-－ー\s]/g, '');   // 「A-4」「A－4」→「A4」に正規化
             if (/^[AB]$/.test(yg) && /^[1-5]$/.test(mg)) return yg + mg;
             if (/^[AB][1-5]$/.test(mg)) return mg; // すでに結合済みの場合
             return mg || '';
           })(),
-          slaughterDays: idx.slaughterDays >= 0 ? parseInt(cols[idx.slaughterDays]) || null : null,
+          slaughterDays: idx.slaughterDays >= 0 ? num(cols, 'slaughterDays', 1) : null,
           carcassNo: idx.carcassNo >= 0 ? (cols[idx.carcassNo]||'').trim() : '',
-          liveWeight: idx.liveWeight >= 0 ? parseFloat(cols[idx.liveWeight]) || null : null,
-          unitPrice: idx.unitPrice >= 0 ? parseInt(String(cols[idx.unitPrice]||'').replace(/,/g,'')) || null : null,
-          amount: idx.amount >= 0 ? parseInt(String(cols[idx.amount]||'').replace(/,/g,'')) || null : null,
-          loin: idx.loin >= 0 ? parseFloat(cols[idx.loin]) || null : null,
-          baraThick: idx.baraThick >= 0 ? parseFloat(cols[idx.baraThick]) || null : null,
-          fatThick: idx.fatThick >= 0 ? parseFloat(cols[idx.fatThick]) || null : null,
-          marbling: idx.marbling >= 0 ? parseInt(cols[idx.marbling]) || null : null,
-          year: slaughterDate ? slaughterDate.slice(0,4) : '',
+          liveWeight: idx.liveWeight >= 0 ? num(cols, 'liveWeight') : null,
+          unitPrice: idx.unitPrice >= 0 ? num(cols, 'unitPrice', 1) : null,
+          amount: idx.amount >= 0 ? num(cols, 'amount', 1) : null,
+          loin: idx.loin >= 0 ? num(cols, 'loin') : null,
+          baraThick: idx.baraThick >= 0 ? num(cols, 'baraThick') : null,
+          fatThick: idx.fatThick >= 0 ? num(cols, 'fatThick') : null,
+          marbling: idx.marbling >= 0 ? num(cols, 'marbling', 1) : null,
+          year: /^\d{4}\//.test(slaughterDate) ? slaughterDate.slice(0,4) : '',
         };
-        fatteningRecords.push(rec);
-        existingIds.add(key);
-        added++;
+        /* ★ 版0516：もう入っている牛は、空いている欄だけをCSVで埋める（前は丸ごと飛ばしていたので、先に枝重だけ手で入れた牛には単価や格付が入らなかった）。入っている数字とちがうときは変えずに知らせる */
+        if (rec.dob && rec.slaughterDate) { const n = diffDays(_normYMD(rec.slaughterDate), _normYMD(rec.dob)); if (n < 365) odd.push(`${key.slice(-5, -1)}-${key.slice(-1)}：生まれ ${rec.dob}・と畜 ${rec.slaughterDate}（${(n / 30.4).toFixed(1)}か月）`); }
+        const ex = byNid.get(key);
+        if (ex) { let f = 0; const D = []; Object.keys(rec).forEach(k => { if (['id', 'breed', 'nationalId', 'farmer'].includes(k)) return; const a = ex[k], b = rec[k]; if (b == null || b === '') return;
+            if (a == null || a === '') { ex[k] = b; f++; } else if (['weight', 'unitPrice', 'amount', 'bms', 'meatGrade'].includes(k) && String(a) !== String(b)) D.push(({ weight: '枝重', unitPrice: '単価', amount: '金額', bms: 'BMS', meatGrade: '格付' })[k] + ` ${a}→CSVは${b}`); });
+          if (f) filled++; else same++; if (D.length) diffs.push(`${key.slice(-5, -1)}-${key.slice(-1)}：${D.join('、')}`); continue; }
+        if (fresh.some(x => x.nationalId === key)) { same++; continue; } fresh.push(rec);
       }
 
+      /* ★ 版0517：①農家名の列が無い表は、もう入っている牛の農家名に合わせる。1頭も入っていないときは自分の牧場の牛か聞く（前は農家名が空のまま入り、集計のどこにも出なかった）
+         ②選んでいる品種と、父の品種が合わないときは聞く（黒毛の表を褐毛のまま入れると、褐毛の成績に混ざる） */
+      if (fresh.length && idx.farmer < 0) { const c = {}; lines.slice(headerIdx + 1).forEach(a => { const x = byNid.get(_fatNid(a[idx.nationalId])); if (x && x.farmer) c[x.farmer] = (c[x.farmer] || 0) + 1; }); let who = (Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [''])[0];
+        if (!who) { who = OWN_FARMER || (window.FARM && FARM.owner) || ''; if (!await appConfirm(`この表には農家名の列がありません。\n${fresh.length}頭を「${who}」の牛として入れますか？`, { ok: '入れる' })) { fresh.length = 0; who = ''; } } fresh.forEach(r => { r.farmer = who; }); if (who) cur = who; else cur = ''; } else cur = '';
+      if (fresh.length) { const sb = {}; fatteningRecords.forEach(r => { if (r.sire && r.breed) { const o = sb[r.sire] = sb[r.sire] || {}; o[r.breed] = (o[r.breed] || 0) + 1; } }); const oth = selectedBreed === '黒毛' ? '褐毛' : '黒毛', G = b => fresh.filter(r => { const o = sb[r.sire] || {}; return (o[b] || 0) > (o[b === '黒毛' ? '褐毛' : '黒毛'] || 0); }).length, no = G(oth), ok = G(selectedBreed);
+        if (no > ok && await appConfirm(`品種は「${selectedBreed}」が選ばれていますが、父は${oth}の種雄牛が多いです（${no}頭）。\n\n${fresh.length}頭を「${oth}」として入れますか？`, { ok: oth + 'で入れる', cancel: selectedBreed + 'のまま入れる', danger: false })) fresh.forEach(r => { r.breed = oth; }); }
+      fresh.forEach(r => { if (!fatteningRecords.some(x => _fatNid(x.nationalId) === r.nationalId)) { fatteningRecords.push(r); added++; } });   // 聞いている間に同期で入った牛は、二重にしない
       try { normFatFarmers(false); } catch (e) {}   // ★ 版0406
       saveFattening();
       updateFatYearFilter();
       renderFattening();
-      document.getElementById('fat-import-status').innerHTML = `<span style="color:var(--accent);">✅ ${added}件追加（重複${skipped}件スキップ）</span>`;
+      document.getElementById('fat-import-status').innerHTML = `<span style="color:var(--accent);">✅ ${added}頭を追加${added && cur ? `（農家名：${_stEsc(cur)}）` : ''}${filled ? `・${filled}頭は空いている欄を埋めました` : ''}${same ? `・${same}頭はもう入っています` : ''}${skipped ? `・${skipped}行は番号が10けたでないので飛ばしました` : ''}</span>${diffs.length ? `<div style="color:var(--warn);margin-top:4px;overflow-wrap:anywhere;">⚠ ${diffs.length}頭は、入っている数字とCSVがちがいます（変えていません）<br>${diffs.slice(0, 10).map(_stEsc).join('<br>')}</div>` : ''}${odd.length ? `<div style="color:var(--warn);margin-top:4px;overflow-wrap:anywhere;">⚠ 書き方がおかしい所が${odd.length}か所あります。元の表を確かめてください（おかしい数字は入れていません）<br>${odd.slice(0, 15).map(_stEsc).join('<br>')}</div>` : ''}`;
       input.value = '';
     } catch(err) {
       document.getElementById('fat-import-status').innerHTML = `<span style="color:var(--danger);">⚠ 読み込みエラー: ${err.message}</span>`;
     }
-  };
-  reader.readAsText(file, 'UTF-8');
+  });
 }
 
+/* ★ 版0517：Excel（.xlsx）もそのまま読む。中身は圧縮された文字のファイルなので、ブラウザだけで開ける。ふりがなは読まない。「個体識別番号」の列があるシートを使う */
+async function _fatFileRows(buf) {
+  const u = new Uint8Array(buf); if (u[0] === 0xD0 && u[1] === 0xCF) throw new Error('古い形のExcel（.xls）です。Excelで「.xlsx」か「CSV」で保存し直してください');
+  if (!(u[0] === 0x50 && u[1] === 0x4B)) return _csvRows(_fnDecode(buf));
+  if (typeof DecompressionStream === 'undefined') throw new Error('この端末のブラウザではExcelを開けません。CSVで保存し直すか、パソコンで取り込んでください');
+  const v = new DataView(buf), td = new TextDecoder(), Z = {}; let e = u.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('Excelファイルがこわれています');
+  let p = v.getUint32(e + 16, true); for (let n = v.getUint16(e + 10, true); n > 0; n--) { if (v.getUint32(p, true) !== 0x02014b50) break; const nl = v.getUint16(p + 28, true); Z[td.decode(u.subarray(p + 46, p + 46 + nl))] = [v.getUint16(p + 10, true), v.getUint32(p + 20, true), v.getUint32(p + 42, true)]; p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true); }
+  const rd = async n => { const z = Z[n]; if (!z) return null; const o = z[2], st = o + 30 + v.getUint16(o + 26, true) + v.getUint16(o + 28, true), d = u.subarray(st, st + z[1]); const t = z[0] === 0 ? td.decode(d) : await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); return new DOMParser().parseFromString(t, 'application/xml'); };
+  const tx = x => [...x.getElementsByTagNameNS('*', 't')].filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join(''), ss = await rd('xl/sharedStrings.xml'), S = ss ? [...ss.getElementsByTagNameNS('*', 'si')].map(tx) : [];
+  const names = Object.keys(Z).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })); let first = [];
+  for (const n of names) { const w = await rd(n), out = [];
+    [...w.getElementsByTagNameNS('*', 'row')].forEach(r => { const a = []; let c0 = 0; [...r.getElementsByTagNameNS('*', 'c')].forEach(c => { const m = (c.getAttribute('r') || '').match(/^[A-Z]+/), ci = m ? [...m[0]].reduce((q, x) => q * 26 + x.charCodeAt(0) - 64, 0) - 1 : c0; c0 = ci + 1; const t = c.getAttribute('t'), k = c.getElementsByTagNameNS('*', 'v')[0]; a[ci] = t === 'inlineStr' ? tx(c) : !k ? '' : t === 's' ? S[+k.textContent] || '' : t === 'e' ? '' : k.textContent; }); for (let i = 0; i < a.length; i++) if (a[i] === undefined) a[i] = ''; if (a.some(x => x.trim())) out.push(a); });
+    if (out.slice(0, 10).some(a => a.some(x => x.includes('個体識別')))) return out; if (!first.length) first = out; }
+  return first;
+}
+/* ★ 版0516：CSV全体を読む。" " で囲んだ中のカンマ・改行・"" もそのまま読める。タブ区切りも読む */
+function _csvRows(text) {
+  const t = String(text || '').replace(/^\uFEFF/, ''), sep = (t.split(/\r?\n/).slice(0, 10).join('').match(/\t/g) || []).length > 5 && !/,/.test(t.split(/\r?\n/).slice(0, 5).join('')) ? '\t' : ',', out = []; let r = [], c = '', q = false;
+  for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; continue; }
+    if (x === '"') q = true; else if (x === sep) { r.push(c); c = ''; } else if (x === '\n' || x === '\r') { if (x === '\r' && t[i + 1] === '\n') i++; r.push(c); out.push(r); r = []; c = ''; } else c += x; }
+  if (c || r.length) { r.push(c); out.push(r); } return out.filter(a => a.some(v => v.trim()));
+}
+// 「２，３００円」「500.5kg」なども数字として読む
+function _csvNum(v, int) { const m = String(v == null ? '' : v).normalize('NFKC').replace(/^\s*No\.?\s*/i, '').replace(/[,\s¥\\円]/g, '').replace(/(kg|cm2|cm|mm|%|㎝|㎠|か月|ヶ月|カ月|ヵ月|日|歳)$/i, '').match(/^-?(?:\d+(?:\.\d*)?|\.\d+)$/); if (!m) return null; const n = int ? parseInt(m[0]) : parseFloat(m[0]); return n || null; }
+// 「R8.12.20」「令和8年12月20日」「26/12/20」「20261220」も、ほかの成績と同じ 2026/12/20 の形にする。読めない形は空にせず、そのまま返す
+function _csvDate(v) { const t = String(v == null ? '' : v).normalize('NFKC').trim(); if (!t) return ''; if (/^[2-6]\d{4}(\.\d+)?$/.test(t)) { const q = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 86400000); return `${q.getUTCFullYear()}/${q.getUTCMonth() + 1}/${q.getUTCDate()}`; }   /* Excelの日付の数字 */ let m = t.match(/^(令和|R|平成|H)\s*(元|\d{1,2})\s*[年.\/\-]\s*(\d{1,2})\s*[月.\/\-]\s*(\d{1,2})/i), y, mo, d;
+  if (m) { y = (/^(令和|R)$/i.test(m[1]) ? 2018 : 1988) + (m[2] === '元' ? 1 : +m[2]); mo = +m[3]; d = +m[4]; }
+  else if ((m = t.match(/^(\d{4})\s*[年.\/\-]\s*(\d{1,2})\s*[月.\/\-]\s*(\d{1,2})/)) || (m = t.match(/^(\d{4})(\d{2})(\d{2})$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/^(\d{2})[.\/\-](\d{1,2})[.\/\-](\d{1,2})/))) { y = 2000 + +m[1]; mo = +m[2]; d = +m[3]; }
+  return y > 1990 && y < 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}/${mo}/${d}` : t; }
+const _fatNid = v => { const n = String(v == null ? '' : v).normalize('NFKC').replace(/\.0+$/, '').replace(/\D/g, ''); return n.length === 9 ? '0' + n : n; };   // Excelで開くと頭の0が落ちて9けたになる
 function parseCSVLine(line) {
   const result = [];
   let cur = '', inQ = false;
@@ -45676,7 +45765,7 @@ function _syncPut(k, v) { window._syncWriting = true; try { _store.setItem(k, v)
    牛舎の一覧・削除した牛の一覧は、古いものに戻ると困るので触らない */
 async function ftHealOnce() {
   if (!(window.FARM_CFG && FARM_CFG.farmId === 'obara') || !farmTargets || farmTargets._ftHeal506 || !dbRef || window._tabStopped) return;
-  const OK = ['_tagColors', '_tagCustom', 'drugPay', 'cull', 'reproProb', 'exam', 'dopen', 'dfs', 'calv_int', '_measure', '_advisor', '_bukaiAvg', 'vetReproDisease', 'cidrReuse', 'genBenchId', 'extAI', 'useLog', '_useFarms', '_extCows', '_farmInfo', '_semAskNo'];
+  const OK = ['_tagColors', '_tagCustom', 'drugPay', 'cull', 'reproProb', 'exam', 'dopen', 'dfs', 'calv_int', '_measure', '_advisor', '_bukaiAvg', 'vetReproDisease', 'cidrReuse', 'genBenchId', 'extAI', '_barnRen', 'useLog', '_useFarms', '_extCows', '_farmInfo', '_semAskNo'];
   const days = []; for (let i = 0; i <= 9; i++) days.push(addDays(today(), -i));
   const root = dbRef.root.child('backups/' + dbRef.key), got = [];
   for (const d of days) { const v = (await root.child(d + '/farmTargets').once('value')).val(); if (v) { try { const o = typeof v === 'string' ? JSON.parse(v) : v; const x = {}; Object.keys(o || {}).forEach(k => { if (OK.includes(k) || k.startsWith('_staff:')) x[k] = o[k]; }); got.push(x); } catch (e) {} } }
@@ -45946,6 +46035,7 @@ function _syncReconcile0(k, rv, lv) {
 function _syncAfterLocalChange() {
   if (typeof loadData === 'function') {
     loadData();
+    try { if (healBarnNames()) setTimeout(() => { try { save(); } catch (e) {} }, 0); } catch (e) { console.error('barnNames', e); }   // ★ 版0516
     try {
       const retiredIds = retiredCows.map(c => c.id);
       if (retiredIds.length) { const before = cows.length; cows = cows.filter(c => !retiredIds.includes(c.id)); if (cows.length !== before) _store.setItem('cows', JSON.stringify(cows)); }
@@ -45958,7 +46048,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120515';
+const APP_BUILD = '2026120517';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -50522,7 +50612,11 @@ function _tourDraw() {
   // ---------- 計算 ----------
   const trials = () => recs('info').sort((a, b) => String(b[1].start || '').localeCompare(String(a[1].start || '')));
   const running = t => { const x = rec('info/' + t), d = today(); return !!x && x.start <= d && (!x.end || d <= addDays(x.end, 1)); };   // 最後の日の残飼は次の朝に量るので、終わりの次の日まで出す
-  const cowsOf = (t, g) => recs('cows/' + t).filter(([, c]) => !g || c.g === g);
+  /* ★ 版0516：牛の記録のほうをあとで直しても（識別番号・耳標・名前・品種・生年月日）、試験の牛とつながったままにする。
+     前は入れたときの写しだけを使っていたので、番号をあとから入れた牛は、出荷しても頭数から減らず、枝肉成績も出なかった */
+  function live(k, c) { const id = c.cid || '', x = (typeof calves !== 'undefined' ? calves : []).find(z => z && (id ? z.id === id : /^c/.test(k) ? 'c' + skey(z.id) === k : nd(z.nationalId) === k)) || (typeof retiredCows !== 'undefined' ? retiredCows : []).find(z => z && z.retireExit === 'fatten' && (id ? z.id === id : /^r/.test(k) ? 'r' + skey(z.id) === k : nd(z.nationalId) === k)); if (!x) return c;
+    const o = { ...c, _k: [nd(x.nationalId), 'c' + skey(x.id), 'r' + skey(x.id)] }, tg = x.earTagId || (x.retireExit ? x.id : ''); if (nd(x.nationalId)) o.nid = nd(x.nationalId); if (tg) o.tag = tg; if (x.name) o.name = x.name; if (x.breed) o.breed = x.breed; if (x.dob) o.dob = String(x.dob).slice(0, 10); if (x.sex && !x.retireExit) o.sex = x.sex; return o; }
+  const cowsOf = (t, g) => recs('cows/' + t).filter(([, c]) => !g || c.g === g).map(([k, c]) => [k, live(k, c)]);
   const baseN = (t, g) => { const n = nil((rec('grp/' + t + '/' + g) || {}).heads); return n; };
   // 出荷・死亡は、ツールの記録から自動で分かる（識別番号・牛の記録でつなぐ）。手で「抜けた」を入れなくても頭数から減る
   let _gone = null, _goneAt = 0;
@@ -50532,7 +50626,7 @@ function _tourDraw() {
     (typeof calves !== 'undefined' ? calves : []).forEach(c => c && add(c, nd(c.nationalId) || 'c' + skey(c.id))); (typeof retiredCows !== 'undefined' ? retiredCows : []).forEach(c => c && c.retireExit === 'fatten' && add(c, nd(c.nationalId) || 'r' + skey(c.id)));
     _gone = m; _goneAt = Date.now(); return m; }
   const skey = x => String(x).replace(/[.#$\[\]\/]/g, '_');
-  function outOf(k, c) { if (c.out) return [c.out, c.reason || '']; const x = goneMap()[k]; return x || null; }
+  function outOf(k, c) { if (c.out) return [c.out, c.reason || '']; const m = goneMap(), z = [k, ...(c._k || []), nd(c.nid)].find(q => q && m[q]); return z ? m[z] : null; }
   const shipped = o => !!o && /出荷/.test(o[1]);
   function heads(t, g, d) {   // その日の頭数。抜けた日からは数えない
     const n = baseN(t, g), L = cowsOf(t, g).map(([k, c]) => ({ from: c.from, out: (outOf(k, c) || [''])[0] })); let h;
@@ -50684,9 +50778,9 @@ function _tourDraw() {
   }
   function cand() {   // 群に入れられる牛（出荷・死亡はのぞく）
     const L = [], st = rec('info/' + S.t).start, GM = goneMap(), okG = k => !GM[k] || (GM[k][1] === '出荷' && GM[k][0] >= st);   // 試験が始まってから出荷した牛は、あとからでも入れられる
-    (typeof calves !== 'undefined' ? calves : []).forEach(c => { if (!c || !c.dob || c.status === 'dead' || c.deathDate) return; const kk = nd(c.nationalId) || 'c' + skey(c.id); if (GM[kk] ? !okG(kk) : _calfGone(c)) return; if (c.earTagId && cows.some(x => x.id === c.earTagId)) return; let b = ''; try { b = calfLocation(c) || ''; } catch (e) {} L.push({ key: kk, nid: nd(c.nationalId), tag: c.earTagId || '', name: c.name || '', sex: c.sex || '', breed: c.breed || '', dob: String(c.dob).slice(0, 10), barn: b, mo: _ageMonths(c.dob, today()) }); });
-    (typeof retiredCows !== 'undefined' ? retiredCows : []).forEach(c => { if (!c || c.retireExit !== 'fatten' || c.deathDate || !okG(nd(c.nationalId) || 'r' + skey(c.id))) return; let b = ''; try { b = cowLocation(c) || ''; } catch (e) {} L.push({ key: nd(c.nationalId) || 'r' + skey(c.id), nid: nd(c.nationalId), tag: c.id, name: c.name || '', sex: '経産', breed: c.breed || '', dob: String(c.dob || '').slice(0, 10), barn: b, mo: c.dob ? _ageMonths(c.dob, today()) : 0 }); });
-    const inn = {}; cowsOf(S.t).forEach(([k, c]) => { inn[k] = c.g; }); return L.map(c => ({ ...c, inn: inn[c.key] || '', barn: GM[c.key] ? '出荷した牛' : c.barn })).sort((a, b) => b.mo - a.mo || String(a.tag).localeCompare(String(b.tag), 'ja', { numeric: true }));
+    (typeof calves !== 'undefined' ? calves : []).forEach(c => { if (!c || !c.dob || c.status === 'dead' || c.deathDate) return; const kk = nd(c.nationalId) || 'c' + skey(c.id); if (GM[kk] ? !okG(kk) : _calfGone(c)) return; if (c.earTagId && cows.some(x => x.id === c.earTagId)) return; let b = ''; try { b = calfLocation(c) || ''; } catch (e) {} L.push({ key: kk, cid: c.id, nid: nd(c.nationalId), tag: c.earTagId || '', name: c.name || '', sex: c.sex || '', breed: c.breed || '', dob: String(c.dob).slice(0, 10), barn: b, mo: _ageMonths(c.dob, today()) }); });
+    (typeof retiredCows !== 'undefined' ? retiredCows : []).forEach(c => { if (!c || c.retireExit !== 'fatten' || c.deathDate || !okG(nd(c.nationalId) || 'r' + skey(c.id))) return; let b = ''; try { b = cowLocation(c) || ''; } catch (e) {} L.push({ key: nd(c.nationalId) || 'r' + skey(c.id), cid: c.id, nid: nd(c.nationalId), tag: c.id, name: c.name || '', sex: '経産', breed: c.breed || '', dob: String(c.dob || '').slice(0, 10), barn: b, mo: c.dob ? _ageMonths(c.dob, today()) : 0 }); });
+    const inn = {}; cowsOf(S.t).forEach(([k, c]) => { [k, nd(c.nid), ...(c._k || [])].forEach(q => { if (q) inn[q] = c.g; }); }); return L.map(c => ({ ...c, inn: inn[c.key] || inn['c' + skey(c.cid || '')] || '', barn: GM[c.key] ? '出荷した牛' : c.barn })).sort((a, b) => b.mo - a.mo || String(a.tag).localeCompare(String(b.tag), 'ja', { numeric: true }));
   }
   function addList() {
     const A = S.add, q = (A.q || '').trim(); let L = cand().filter(c => A.sel.has(c.key) || (q ? cowQueryMatch(q, { id: c.tag, name: c.name, nationalId: c.nid }) : A.barn ? c.barn === (A.barn === '-' ? '' : A.barn) : false));
@@ -50751,7 +50845,10 @@ function _tourDraw() {
   const intOK = async (x, l) => { const n = num(x); if (n != null && (Number.isNaN(n) || n < 1 || n !== Math.floor(n))) { await appAlert(`${l}は1以上の整数で入れてください`); return undefined; } return n; };
   W.ftCreate = async () => { if (S.busy || !S.setup) return; S.busy = true; try { const f = S.setup, o = { name: v('ft-name'), start: v('ft-start'), end: v('ft-end') || null }; if (!await infoChk(o)) return; const na = await intOK(v('ft-na'), G.a.n + 'の頭数'); if (na === undefined) return; const nb = await intOK(v('ft-nb'), G.b.n + 'の頭数'); if (nb === undefined) return;
     if (!put('info/' + f.id, { ...o, on: 1 })) return; if (na != null) put(`grp/${f.id}/a`, { heads: na }); if (nb != null) put(`grp/${f.id}/b`, { heads: nb }); S.t = f.id; S.setup = null; S.tab = 'set'; S.d = today(); openRec(); draw(); home(); } finally { S.busy = false; } };
-  W.ftInfo = async () => { const o = { name: v('ft-name'), start: v('ft-start'), end: v('ft-end') || null }; if (!await infoChk(o)) return; if (put('info/' + S.t, o)) { draw(true); home(); appAlert('保存しました'); } };
+  W.ftInfo = async () => { const o = { name: v('ft-name'), start: v('ft-start'), end: v('ft-end') || null }; if (!await infoChk(o)) return; const s0 = (rec('info/' + S.t) || {}).start; if (put('info/' + S.t, o)) {
+    /* ★ 版0516：開始日を直したら、開始日から入れてあった牛と給与量も、新しい開始日からにする（前は、早めた日の分の頭数・いつもの量が出なかった） */
+    if (s0 && o.start !== s0) { recs('cows/' + S.t).forEach(([k, c]) => { if (c.from === s0) put(`cows/${S.t}/${k}`, { from: o.start }); }); ['a', 'b'].forEach(g => { const x = rec(`rat/${S.t}/${g}_${s0}`); if (x && !rec(`rat/${S.t}/${g}_${o.start}`)) { const q = { _del: null, on: 1 }; FEED.forEach(([f]) => { q[f] = nil(x[f]); }); put(`rat/${S.t}/${g}_${o.start}`, q); put(`rat/${S.t}/${g}_${s0}`, { _del: Date.now() }); } }); }
+    draw(true); home(); appAlert('保存しました'); } };
   W.ftHeads = async g => { const n = await intOK(v('ft-h' + g), '頭数'); if (n === undefined) return; if (put(`grp/${S.t}/${g}`, { heads: n })) { draw(true); appAlert('保存しました'); } };
   W.ftRat = async g => { const d = v('ft-rd' + g), o = { _del: null, on: 1 }; if (!d) { appAlert('いつからかを入れてください'); return; } for (const [f, l] of FEED) { const n = num(v(`ft-r${f}${g}`)); if (Number.isNaN(n) || n < 0) { appAlert(`${l}は数字で入れてください`); return; } o[f] = n; } if (FEED.every(([f]) => o[f] == null)) { appAlert('量を入れてください'); return; }
     if (g === 'b' && o.ori > 0 && !await appConfirm('「入れない群」にオリサイレージの量が入っています。このまま保存しますか？', { ok: 'このまま保存', cancel: '直す', danger: false })) return; put(`rat/${S.t}/${g}_${d}`, o); draw(true); };
@@ -50767,10 +50864,10 @@ function _tourDraw() {
   W.ftBarn = b => { const A = S.add; A.barn = A.barn === b ? '' : b; A.q = ''; if (A.barn) W.ftSelAll(1); else draw(true); };
   W.ftSelAll = on => { const A = S.add, L = cand().filter(c => !c.inn && c.barn === (A.barn === '-' ? '' : A.barn)); L.forEach(c => on ? A.sel.add(c.key) : A.sel.delete(c.key)); draw(true); };
   W.ftQ = q => { S.add.q = q; addPaint(); }; W.ftSel = k => { const s = S.add.sel; s.has(k) ? s.delete(k) : s.add(k); addPaint(); }; W.ftFrom = d => { S.add.from = d; };
-  function addCow(k, c) { const from = v('ft-from') || S.add.from; put(`cows/${S.t}/${k}`, { g: S.add.g, nid: c.nid || null, tag: c.tag || null, name: c.name || null, sex: c.sex || null, breed: c.breed || null, dob: c.dob || null, from, out: null, reason: null, _del: null }); }
+  function addCow(k, c) { const from = v('ft-from') || S.add.from; put(`cows/${S.t}/${k}`, { g: S.add.g, cid: c.cid || null, nid: c.nid || null, tag: c.tag || null, name: c.name || null, sex: c.sex || null, breed: c.breed || null, dob: c.dob || null, from, out: null, reason: null, _del: null }); }
   W.ftAddGo = () => { if (!S.add || !S.add.sel.size) return; const L = cand().filter(c => S.add.sel.has(c.key) && !c.inn); L.forEach(c => addCow(c.key, c)); S.add = null; draw(); };
   W.ftXs = s => { const n = v('ft-xn'); S.xs = s; draw(true); const d = el().querySelector('details.ft-in'); if (d) d.open = true; const i = document.getElementById('ft-xn'); if (i) i.value = n; };
-  W.ftXadd = async () => { const n = nd(String(v('ft-xn')).normalize('NFKC')); if (n.length !== 10) { appAlert('個体識別番号は10けたで入れてください'); return; } if (!S.xs) { appAlert('去勢か雌を選んでください'); return; } const x = rec(`cows/${S.t}/${n}`); if (x) { appAlert(`この番号の牛は、もう${G[x.g].n}に入っています`); return; } const c = cand().find(z => z.key === n) || { nid: n, sex: S.xs }; addCow(n, c); S.xs = ''; draw(true); appAlert('入れました'); };
+  W.ftXadd = async () => { const n = nd(String(v('ft-xn')).normalize('NFKC')); if (n.length !== 10) { appAlert('個体識別番号は10けたで入れてください'); return; } if (!S.xs) { appAlert('去勢か雌を選んでください'); return; } const x = (cowsOf(S.t).find(([k, c]) => k === n || nd(c.nid) === n) || [])[1]; if (x) { appAlert(`この番号の牛は、もう${G[x.g].n}に入っています`); return; } const c = cand().find(z => z.key === n) || { nid: n, sex: S.xs }; addCow(n, c); S.xs = ''; draw(true); appAlert('入れました'); };
   // ホームのボタン（試験中だけ）
   W.ftHomeHTML = function () { if (!ON()) return ''; const L = trials().filter(z => running(z[0])); if (!L.length) return ''; const d = today(), dn = ['a', 'b'].filter(g => rec(`day/${L[0][0]}/${d}_${g}`)); return `<button type="button" class="ft-home" onclick="ftOpen('day')"><b>🌽 給与試験の記録</b>${dn.length ? `<small>今日入れた：${dn.map(g => G[g].n).join('・')}</small>` : ''}</button>`; };
   W.ftOn = ON;
