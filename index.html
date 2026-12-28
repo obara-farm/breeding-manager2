@@ -5211,7 +5211,7 @@ const PROTOCOLS = {
     {day:4,  action:'ドナー オバホルモン 0.5ml', detail:'E2（オバホルモン）0.5ml 筋注', color:'#a78bfa', priority:'high', role:'donor', timeOfDay:'朝'},
     {day:8,  action:'ドナー アントリンワンショット', detail:'アントリン20A（20ml）頸部皮下 ＋ 10A（5ml）尾根部皮下', color:'#60a5fa', priority:'high', role:'donor', timeOfDay:''},
     {day:9,  action:'【受卵牛】PG投与 ＋ CIDR抜去', detail:'受卵牛 PGF2α 2ml 筋注 ＋ CIDR抜去（夕方）', color:'#f59e0b', priority:'high', role:'recipient', timeOfDay:'夕'},
-    {day:10, action:'ドナー CIDR抜去 ＋ ジノプロスト 2.5ml', detail:'CIDR抜去・ジノプロスト（PGF2α）2.5ml 筋注（朝）', color:'#f59e0b', priority:'high', role:'donor', timeOfDay:'朝'},
+    {day:10, action:'ドナー CIDR抜去 ＋ PG(2.5ml)', detail:'CIDR抜去・PGF2α 2.5ml 筋注（朝）', color:'#f59e0b', priority:'high', role:'donor', timeOfDay:'朝'},
     {day:11, action:'【受卵牛】発情予定 ①夕方', detail:'受卵牛 発情が来る予定（この夕方〜翌朝）。スタンディングを見る', color:'#4ade80', priority:'mid', role:'recipient', timeOfDay:'夕'},
     {day:12, action:'ドナー スタンディング発情 ＋ コンセラール 100μg【朝】', detail:'発情確認 → コンセラール100μg（2.0ml）筋注（朝）', color:'#4ade80', priority:'high', role:'donor', timeOfDay:'朝'},
     {day:12, action:'ドナー 人工授精 ＋ コンセラール 100μg【夕】', detail:'人工授精 ＋ コンセラール100μg（2.0ml）筋注（夕）', color:'#4ade80', priority:'high', role:'donor', timeOfDay:'夕'},
@@ -5238,11 +5238,18 @@ const PROTOCOLS = {
   ]; },
 };
 
+/* ★ 版0531：PGは薬によって打つ量がちがうので、両方の量を説明に書く（12/28 千佳先生の依頼）。予定表の数字はクロプロステノール（レジプロン）の量。
+   ジノプロストは、プロナルゴンFの説明書の 1頭3〜5mL（15〜25mg）。後ろに足すだけなので、前の文字から量を読む所（薬品への自動の記録）は今までどおり読める */
+const PG_DINO = [3, 5];
+function _pgDose(detail) { const m = String(detail || '').match(/PGF2α(?:（レジプロン）|）)?\s*([\d.]+)\s*ml/i); return m ? +m[1] : 0; }
+function _pgNoteTx(q) { return `PGの量：クロプロステノール（レジプロン）は${q}mL、ジノプロスト（プロナルゴンF）は${PG_DINO[0]}〜${PG_DINO[1]}mL`; }
+function _pgNote(detail) { const q = _pgDose(detail); return q && !/PGの量：/.test(detail) ? `${detail}　※${_pgNoteTx(q)}` : detail; }
 function generateSchedule(protocol, startDate, cowId) {
   const fn = PROTOCOLS[protocol];
   if (!fn) return [];
   return fn(startDate).map(item => ({
     ...item,
+    detail: _pgNote(item.detail),
     date: addDays(startDate, item.day),
     id: Math.random().toString(36).slice(2),
     done: false,
@@ -5336,6 +5343,10 @@ function initApp() {
 // D0：CIDR挿入＋E2 1ml＋PGF2α 2ml、D9：PGF2α 2ml（千佳先生の確認済み）
 function migrateTakahashiTaskText() {
   let changed = false;
+  /* ★ 版0531：まだ済んでいない予定に、PGの両方の量を書き足す。日付・牛・済みの記録にはさわらない */
+  tasks.forEach(t => { if (!t || t.done || t.tag === 'pg_rescue') return;
+    if (t.action === 'ドナー CIDR抜去 ＋ ジノプロスト 2.5ml' && t.detail === 'CIDR抜去・ジノプロスト（PGF2α）2.5ml 筋注（朝）') { t.action = 'ドナー CIDR抜去 ＋ PG(2.5ml)'; t.detail = 'CIDR抜去・PGF2α 2.5ml 筋注（朝）'; }
+    const n = _pgNote(t.detail); if (n !== t.detail) { t.detail = n; t._mt = Date.now(); changed = true; } });
   const d0s = tasks.filter(t => !t.done && String(t.detail || '').startsWith('レシピエント同期プログラム開始【高橋式】'));
   d0s.forEach(t => {
     t.action = 'CIDR挿入 ＋ E2(1ml) ＋ PG(2ml)';
@@ -12936,7 +12947,8 @@ function vetItemsForTask(t) {
   _vetRulesFor(t).forEach(({ r, a, kws }) => {
     (r.items || []).forEach(it => {
       if (!it.drugId || out.some(o => o.drugId === it.drugId)) return;
-      const fromText = (it === r.items[0]) ? (_vetQtyFromText(a, kws) ?? _vetQtyFromText(String(t.detail || ''), kws)) : null;
+      const dino = /プロナルゴン|ジノプロスト/.test(((_vfData().drugs || {})[it.drugId] || {}).name || '') && kws.includes('PG');   // ★ 版0531：予定の文字の量はクロプロステノールの量なので、ジノプロストの薬には使わない
+      const fromText = (it === r.items[0]) && !dino ? (_vetQtyFromText(a, kws) ?? _vetQtyFromText(String(t.detail || ''), kws)) : null;
       out.push({ drugId: it.drugId, qty: fromText ?? (+it.qty || 0), auto: !!r.auto });
     });
   });
@@ -23168,7 +23180,7 @@ function _qrPlanGoal(ev0) {   // その計画の目当ての日（採卵・移�
 function _qrPlanRender() {
   const box = document.getElementById('qr-plan'); if (!box) return;
   const ev0 = (document.getElementById('qr-event') || {}).value || '', date = (document.getElementById('qr-date') || {}).value || '', grp = document.getElementById('qr-event-group');
-  if (!_isObaraFarm() || !_QR_PLAN[ev0] || (grp && grp.style.display === 'none')) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  if (!_QR_PLAN[ev0] || (grp && grp.style.display === 'none')) { box.style.display = 'none'; box.innerHTML = ''; return; }
   const S = window._qrPlan = window._qrPlan || { ev: ev0, back: false, goal: '', open: '' }, G = _qrPlanGoal(ev0), E = _stEsc, cowId = (document.getElementById('qr-cowid') || {}).value || '', T = today();
   const wd = d => '日月火水木金土'[new Date(d + 'T00:00:00').getDay()], md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}(${wd(d)})`;
   const canBack = G && ev0 !== 'estrus_et';   // 自然発情からのETは、始める日を選べない
@@ -23188,7 +23200,7 @@ function _qrPlanRender() {
     const n = diffDays(d, date), oth = tasks.filter(t => t && !t.done && t.date === d && t.cowId !== cowId), op = S.open === d, goal = G && n === G.day;
     h += `<div style="border-top:1px solid var(--border);padding:9px 0;display:grid;grid-template-columns:78px 1fr;gap:8px;">
       <div style="line-height:1.4;"><div style="font-size:15px;font-weight:800;white-space:nowrap;${goal ? 'color:#4ade80;' : ''}">${md(d)}</div><div style="font-size:11.5px;color:var(--muted);">${n}日目${d === T ? '・今日' : ''}</div></div>
-      <div style="min-width:0;">${by[d].map(x => `<div style="font-size:14px;line-height:1.5;overflow-wrap:anywhere;${goal ? 'font-weight:800;' : ''}">${E(x.action)}${x.timeOfDay && !new RegExp(x.timeOfDay).test(x.action) ? `<span style="color:var(--muted);">（${E(x.timeOfDay)}）</span>` : ''}</div>`).join('')}
+      <div style="min-width:0;">${by[d].map(x => `<div style="font-size:14px;line-height:1.5;overflow-wrap:anywhere;${goal ? 'font-weight:800;' : ''}">${E(x.action)}${x.timeOfDay && !new RegExp(x.timeOfDay).test(x.action) ? `<span style="color:var(--muted);">（${E(x.timeOfDay)}）</span>` : ''}</div>${_pgDose(x.detail) ? `<div style="font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere;">${E(_pgNoteTx(_pgDose(x.detail)))}</div>` : ''}`).join('')}
       ${oth.length ? `<button type="button" onclick="_qrPlanOpen('${d}')" style="margin-top:4px;padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;">この日のほかの予定 ${oth.length}件 ${op ? '▴' : '▾'}</button>${op ? `<div style="font-size:12.5px;line-height:1.7;margin-top:4px;color:var(--muted);">${oth.slice(0, 30).map(t => `${E(t.cowId || '')} ${E(cowDisplayName(t.cowId) || '')}：${E(t.action || '')}`).join('<br>')}${oth.length > 30 ? `<br>ほか${oth.length - 30}件` : ''}</div>` : ''}` : ''}</div></div>`;
   });
   if (/^cidr_ai_/.test(ev0) && window.aiProgCalc) { try {
@@ -23233,7 +23245,7 @@ function _qrCmpDrugs(op) {
       if (m = p.match(/アントリンR\s*([\d.]+)\s*ml/i)) add(r, 'FSH（アントリンR）', +m[1], 'mL');
       if (m = p.match(/アントリン(\d+)A（[\d.]+ml）.*?(\d+)A（[\d.]+ml）/i)) add(r, 'FSH（アントリン）', +m[1] + +m[2], 'A');
       if (m = p.match(/ゲストロン\s*(\d+)\s*IU/i)) add(r, 'ゲストロン', +m[1], 'IU'); }); });
-  return S.map(o => Object.keys(o).map(k => [k, `${Math.round(o[k].q * 100) / 100}${o[k].u}`, o[k].u === '本' ? '' : `${o[k].n}回分`]));
+  return S.map(o => Object.keys(o).flatMap(k => k === 'PG' ? [['PG：クロプロステノール', `${Math.round(o[k].q * 100) / 100}mL`, `${o[k].n}回分`], ['　またはジノプロスト', `${PG_DINO[0] * o[k].n}〜${PG_DINO[1] * o[k].n}mL`, `${o[k].n}回分`]] : [[k, `${Math.round(o[k].q * 100) / 100}${o[k].u}`, o[k].u === '本' ? '' : `${o[k].n}回分`]]));
 }
 function _qrCmpDrugHTML(op) {
   const [a, b] = _qrCmpDrugs(op), E = _stEsc, row = L => L.map(([k, q, n]) => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="min-width:0;overflow-wrap:anywhere;">${E(k)}</span><span style="white-space:nowrap;"><b>${E(q)}</b>${n ? `<span style="color:var(--muted);font-size:12px;">（${n}）</span>` : ''}</span></div>`).join('');
@@ -23256,7 +23268,7 @@ function _qrCmpRender(open) {
     <table style="width:100%;border-collapse:collapse;table-layout:auto;"><thead><tr style="font-size:11.5px;color:var(--muted);"><th style="text-align:left;font-weight:400;padding:4px 3px;"></th><th style="font-weight:400;padding:4px 3px;">${w}の日</th><th style="font-weight:400;padding:4px 3px;">作業の日</th><th style="font-weight:400;padding:4px 3px;">夕方の<br>作業</th></tr></thead><tbody>
     ${T.map(([o, t, r]) => `<tr${o === ev0 ? ' style="font-weight:800;"' : ''}><td style="padding:7px 3px;border-top:1px solid var(--border);font-size:13px;line-height:1.4;overflow-wrap:anywhere;">${o === ev0 ? '▶ ' : ''}${E(t.n)}</td><td style="${cell}">${r.day}日目</td><td style="${cell}">${r.n}日</td><td style="${cell}">${r.eve ? 'あり' : 'なし'}</td></tr>`).join('')}</tbody></table>
     ${T.map(([o, t]) => `<div style="border-top:2px solid var(--border);margin-top:12px;padding-top:10px;"><div style="font-size:14.5px;font-weight:800;line-height:1.4;">${E(t.n)}${o === ev0 ? '<span style="font-size:12px;font-weight:700;margin-left:6px;">（えらび中）</span>' : ''}</div><div style="font-size:13px;line-height:1.6;margin-top:3px;">${E(t.p)}</div>${ln('向く牛', t.f)}${ln('注意', t.c)}${_qrCmpDrugHTML(o)}${ln('試験', t.r)}</div>`).join('')}
-    <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:8px;font-size:12px;color:var(--muted);line-height:1.6;">始める日を0日目として数えています。「作業の日」は、注射や授精、発情を見る日を合わせた日数です。PGは妊娠している牛に打つと流産します。どれも、受胎していないことを確かめてから始めてください。${T.some(x => x[1].r) ? '試験の受胎率は頭数が少ないので、目安にしてください。' : ''}</div>
+    <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:8px;font-size:12px;color:var(--muted);line-height:1.6;">始める日を0日目として数えています。「作業の日」は、注射や授精、発情を見る日を合わせた日数です。PGは、レジプロンがクロプロステノール、プロナルゴンFがジノプロストです。どちらか1つを使います。妊娠している牛に打つと流産します。どれも、受胎していないことを確かめてから始めてください。${T.some(x => x[1].r) ? '試験の受胎率は頭数が少ないので、目安にしてください。' : ''}</div>
     </div></details>`;
 }
 function _qrPlanMode(b) { const S = window._qrPlan; if (!S) return; S.back = !!b; _qrPlanRender(); }
@@ -27851,7 +27863,7 @@ function runCalc(){
       {day:4,  label:'③ ドナー オバホルモン 0.5ml', color:'var(--purple)'},
       {day:8,  label:'④ ドナー アントリン', color:'var(--info)'},
       {day:9,  label:'⑤ 受卵牛 PG ＋ CIDR抜去（夕）', color:'var(--warn)'},
-      {day:10, label:'⑥ ドナー CIDR抜去 ＋ ジノプロスト（朝）', color:'var(--warn)'},
+      {day:10, label:'⑥ ドナー CIDR抜去 ＋ PG（朝）', color:'var(--warn)'},
       {day:11, label:'⑦ 受卵牛 発情確認（1回目・夕）', color:'var(--accent)'},
       {day:12, label:'⑧ ドナー 発情 ＋ AI ＋ コンセラール', color:'var(--accent)'},
       {day:13, label:'⑨ ドナー 人工授精（2回目・午前）', color:'var(--accent)'},
@@ -46322,7 +46334,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120530';
+const APP_BUILD = '2026120531';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
