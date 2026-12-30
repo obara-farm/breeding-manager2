@@ -3625,6 +3625,17 @@ function _histCapStr(str) {
   while (i > 0 && n + JSON.stringify(L[i - 1]).length + 1 <= _HIST_MAX_CHARS) { n += JSON.stringify(L[i - 1]).length + 1; i--; }
   return JSON.stringify(L.slice(i));
 }
+/* ★ 絵文字が化けて「��」になる不具合（12/30 本物のFirebaseの部品で再現）：
+   Firebaseの部品は、大きなデータを16,384字ごとに切って送る。ちょうど絵文字の真ん中で切れると、その絵文字だけ壊れて保存されていた。
+   → 送る文（{t:'d', d:{…}}）だけ、絵文字を「\\ud83c」のような書き方に変えてから切らせる。受け取る側では同じ絵文字に戻るので、クラウドの中身は変わらない */
+(() => { const js = JSON.stringify; JSON.stringify = function (v, r, s) { const o = js.call(JSON, v, r, s); return v && typeof v === 'object' && v.t === 'd' && v.d && typeof v.d === 'object' && typeof o === 'string' && o.length > 16000 ? o.replace(/[\ud800-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16)) : o; }; })();
+// もう化けてしまった分を元の文字に戻す。元の文字が1つに決まる決まり文句だけ。授精簿はさわらない
+const _MOJI = [[/\ufffd{1,2}(?= ?産室移動)/g, '🏠'], [/\ufffd{1,2}(?=新鮮胚)/g, '🌱'], [/\ufffd{1,2}(?= (?:E2投与|子牛にイーエスイー投与))/g, '💉']];
+function _mojiFix(o) { let n = 0; const f = x => { if (typeof x === 'string') { if (!x.includes('\ufffd')) return x; let y = x; _MOJI.forEach(([a, b]) => { y = y.replace(a, b); }); if (y !== x) n++; return y; } if (x && typeof x === 'object') Object.keys(x).forEach(k => { const v = x[k]; if (v && (typeof v === 'object' || typeof v === 'string')) { const w = f(v); if (w !== v) x[k] = w; } }); return x; }; f(o); return n; }
+function _mojiAll() { let n = 0; ['tasks', 'cows', 'embryoInventory', 'retiredCows', 'calves'].forEach(k => { if (!String(_store.getItem(k) || '').includes('\ufffd')) return; n += _mojiFix({ tasks, cows, embryoInventory, retiredCows, calves }[k]); }); return n; }
+function _mojiBoot() {   // 開いて少したってから1回だけ
+  try { if (window._tabStopped) return; if (_mojiAll()) { save(); renderAll(); } const V = window._vetLoaded ? _vfData() : null, up = {}; if (V) ['movements', 'treatments'].forEach(z => Object.entries(V[z] || {}).forEach(([id, x]) => { if (x && typeof x.memo === 'string' && x.memo.includes('\ufffd')) { const c = { m: x.memo }; if (_mojiFix(c)) up[`${z}/${id}/memo`] = c.m; } })); if (Object.keys(up).length) _vfWrite(up); } catch (e) { console.error('moji', e); }
+}
 const _store = (() => {
   const mem = {};
   try { localStorage.setItem('_test','1'); localStorage.removeItem('_test'); }
@@ -20907,6 +20918,20 @@ async function runIbRestore() {
   appAlert(`授精簿に${n}行戻しました` + (more.length ? `\nいっしょに戻したもの：${more.join('・')}` : ''));
 }
 // ★ 2026/11/18：同期のようすを調べる（この端末の版・保存場所・手元とクラウドが同じか）。結果はコピーして送れる
+const _REC_NM = { cows: '牛', tasks: '予定', calves: '子牛', calvingRecords: '分娩記録', retiredCows: '廃用・死亡の牛', insemBookRecords: '授精簿', semenInventory: '精液の在庫', embryoInventory: '受精卵の在庫', transferBook: '移植簿', collectionRecordsNew: '採卵記録', miscarriageRecords: '流産記録', fatteningRecords: '肥育成績' };
+function _recBoxHTML() {
+  const on = _recT_.on(); return `<div id="rec-box" style="border:1.5px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:12px;padding:12px;margin-bottom:12px;line-height:1.7;"><div style="font-size:15px;font-weight:800;">${on ? '✓ 1件ずつ保存しています' : '1件ずつ保存への切り替え'}</div>
+    <div style="font-size:13px;color:var(--muted);">${on ? '前の中身も残しているので、同時に入れても、まちがって消えても戻せます。' : '先にクラウドの控えを取り、全部の記録を1件ずつ比べてから切り替えます。1件でも合わなければ、何も変えません。ほかの端末は、切り替えたあとに開き直してください。'}</div>
+    <button class="btn ${on ? 'btn-secondary' : 'btn-primary'}" id="rec-btn" style="width:100%;margin-top:10px;white-space:normal;" onclick="_recBtn(${on ? 0 : 1})">${on ? '前の保存のしかたに戻す' : '切り替える'}</button><div id="rec-say" style="font-size:13px;margin-top:8px;"></div></div>`;
+}
+async function _recBtn(on) {
+  if (!await appConfirm(on ? '1件ずつ保存に切り替えますか？\n\n1分ほどかかります。終わるまで、この画面を閉じないでください' : '前の保存のしかたに戻しますか？\n\n入れた記録は全部残ります')) return;
+  const b = document.getElementById('rec-btn'), s = document.getElementById('rec-say'); if (b) { b.disabled = true; b.textContent = '進めています…'; } window._recHold = true;
+  const r = on ? await recSwitchOn(t => { if (s) s.textContent = String(t).replace(/^\w+/, k => _REC_NM[k] || k); }) : await recSwitchOff(); window._recHold = false;
+  if (!r.ok) { if (b) { b.disabled = false; b.textContent = on ? 'もう一度切り替える' : '前の保存のしかたに戻す'; } if (s) s.textContent = ''; appAlert(`${on ? '切り替えませんでした' : '戻せませんでした'}。記録は何も変わっていません\n\n${r.why}`); return; }
+  if (b) { b.disabled = false; b.className = 'btn btn-primary'; b.textContent = '開き直す'; b.onclick = () => location.reload(); }
+  if (s) s.innerHTML = `<b style="color:var(--accent);">✓ ${on ? '切り替わりました' : '戻しました'}</b>${on ? `<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:13px;"><tr style="color:var(--muted);"><td></td><td style="text-align:right;">前</td><td style="text-align:right;">今</td><td></td></tr>${Object.entries(r.num).map(([k, [x, y]]) => `<tr style="border-top:1px solid var(--border);"><td style="padding:4px 0;">${_REC_NM[k]}</td><td style="text-align:right;">${x}</td><td style="text-align:right;">${y}</td><td style="text-align:right;color:var(--accent);">${x === y ? '✓ 同じ' : '×'}</td></tr>`).join('')}</table><div style="margin-top:6px;color:var(--muted);">中身も1件ずつ比べて、全部同じでした。</div>` : ''}`;
+}
 async function openSyncDiag() {
   const L = [];
   const ua = navigator.userAgent || '';
@@ -20921,7 +20946,7 @@ async function openSyncDiag() {
   try {
     const db = window._fbDb, p = window._DATA_PATH;
     for (const k of ['cows', 'tasks', 'calves', 'insemBookRecords']) {
-      let rv = null; try { const v = (await db.ref(p + '/' + k).once('value')).val(); rv = v == null ? null : (typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {}
+      let rv = null; if (window._recT_ && _recT_.on()) rv = _recT_.str(k); else try { const v = (await db.ref(p + '/' + k).once('value')).val(); rv = v == null ? null : (typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {}
       const lv = _store.getItem(k);
       let note = '';
       try { const R = JSON.parse(rv || '[]'), Lc = JSON.parse(lv || '[]'); const ik = x => (x && x.id != null) ? 'i:' + x.id : JSON.stringify(x); const rm = new Map(R.map(x => [ik(x), JSON.stringify(x)])); let diff = 0; Lc.forEach(x => { if (rm.get(ik(x)) !== JSON.stringify(x)) diff++; }); note = `手元${Lc.length}件・クラウド${R.length}件・ちがう${diff}件`; } catch (e) { note = '?'; }
@@ -20931,13 +20956,14 @@ async function openSyncDiag() {
   try { const W = (await window._fbDb.ref(window._DATA_PATH + '/_w').once('value')).val() || {}; L.push('--- 書いた端末'); const me = _devKey(); Object.keys(W).map(k => ({ ...W[k], k })).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 8).forEach(w => L.push(`${new Date(w.t || 0).toLocaleString('ja-JP')} ${w.d || '?'}${w.k === me ? '（この端末）' : ''} 版${w.b || '?'}${w.b && w.b < window.APP_BUILD ? (w.k === me ? '（更新する前に書いたもの・問題なし）' : ' ⚠古い版のまま（その端末で開き直すと消えます）') : ''}`)); } catch (e) {}
   try { const LL = JSON.parse(localStorage.getItem('syncLostLog') || '[]').slice(-12); L.push('--- 消えかけた記録 ' + LL.length + '件'); LL.forEach(e => L.push(`${String(e.t).slice(5, 19).replace('T', ' ')} ${e.k} ${e.step} ${e.n || e.kept || e.lost || ''} ${(e.ids || []).join(',')} ${e.stk || ''}${e.lvSame != null ? ' lvSame=' + e.lvSame : ''}`)); } catch (e) {}
   try { closeModal('modal-confirm'); } catch (e) {}
+  let recBox = ''; if (window.FARM_CFG && FARM_CFG.farmId === 'obara' && window._recT_) { let can = false; try { await window._fbDb.ref('recmeta/' + window._dbRef.key).once('value'); can = true; } catch (e) {} L.push('保存のしかた: ' + (_recT_.on() ? '1件ずつ' : '一覧ごと') + (can ? '' : '（1件ずつ用のルールは、まだ入っていません）')); if (can) recBox = _recBoxHTML(); }
   document.getElementById('diag-modal')?.remove();
   const w = document.createElement('div'); w.id = 'diag-modal';
   w.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9300;display:flex;align-items:center;justify-content:center;padding:12px;';
   const txt = L.join('\n');
   w.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px;width:100%;max-width:520px;max-height:92vh;max-height:92dvh;overflow:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🔎 同期のようす</b><button class="modal-close" onclick="document.getElementById('diag-modal').remove()">✕</button></div>
-    <pre id="diag-txt" style="white-space:pre-wrap;font-size:12px;line-height:1.7;background:var(--bg3);border-radius:8px;padding:10px;margin:0 0 10px;">${_stEsc(txt)}</pre>
+    ${recBox}<pre id="diag-txt" style="white-space:pre-wrap;font-size:12px;line-height:1.7;background:var(--bg3);border-radius:8px;padding:10px;margin:0 0 10px;">${_stEsc(txt)}</pre>
     <button class="btn btn-primary" style="width:100%;" onclick="try{navigator.clipboard.writeText(document.getElementById('diag-txt').textContent);this.textContent='コピーしました';}catch(e){}">📋 コピー（チャットに貼って送ってください）</button>
   </div>`;
   document.body.appendChild(w);
@@ -46693,12 +46719,12 @@ function _tabShowStop() {
   const d = document.createElement('div'); d.id = 'tab-stop';
   d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,12,18,.94);display:flex;align-items:center;justify-content:center;padding:24px;';
   d.innerHTML = `<div style="max-width:420px;background:#1a1f2e;border:1px solid #2a3050;border-radius:16px;padding:22px;color:#e2e8f0;font-family:inherit;line-height:1.7;">
-    <div style="font-size:18px;font-weight:900;margin-bottom:10px;">${old ? '🔄 新しい版があります' : '⏸ この画面は止めました'}</div>
-    <div style="font-size:14px;color:#cbd5e1;">${old
+    <div style="font-size:18px;font-weight:900;margin-bottom:10px;">${window._tabStopped === 'rec' ? '🔄 開き直してください' : old ? '🔄 新しい版があります' : '⏸ この画面は止めました'}</div>
+    <div style="font-size:14px;color:#cbd5e1;">${window._tabStopped === 'rec' ? '記録の保存のしかたが切り替わりました。入れた記録はこの端末に残っていて、開き直すとクラウドに入ります。' : old
       ? 'この画面は古い版です。古い版のまま記録すると、ほかの端末で入れた記録を消してしまうことがあるので、記録できないようにしました。開き直してください。'
       : 'この端末の別の画面（タブ・ウィンドウ）で、このツールが開かれました。同じ端末で2つの画面から記録すると記録が消えることがあるので、いちばん新しく開いた画面だけで記録できるようにしています。'}</div>
-    <button onclick="try{localStorage.setItem('${_TAB_KEY}','${_TAB_ID}')}catch(e){};location.reload()" style="margin-top:16px;width:100%;height:50px;border-radius:12px;border:none;background:#16a34a;color:#fff;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit;">${old ? '開き直す' : 'この画面で続ける（開き直す）'}</button>
-    ${old ? '' : '<div style="font-size:12px;color:#94a3b8;margin-top:10px;">押すと、この画面が最新の記録で開き直されて、もう一つの画面の方が止まります。</div>'}
+    <button onclick="try{localStorage.setItem('${_TAB_KEY}','${_TAB_ID}')}catch(e){};location.reload()" style="margin-top:16px;width:100%;height:50px;border-radius:12px;border:none;background:#16a34a;color:#fff;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit;">${old || window._tabStopped === 'rec' ? '開き直す' : 'この画面で続ける（開き直す）'}</button>
+    ${old || window._tabStopped === 'rec' ? '' : '<div style="font-size:12px;color:#94a3b8;margin-top:10px;">押すと、この画面が最新の記録で開き直されて、もう一つの画面の方が止まります。</div>'}
   </div>`;
   (document.body || document.documentElement).appendChild(d);
 }
@@ -46784,6 +46810,7 @@ function setSyncStatus(state) {
   if (!el) return;
   // 電波がない間は、何をしても「端末に保存」と出す（つながったら自動で送る）
   if (window._fbOnline === false && state !== 'error') state = 'offline';
+  if (state === 'synced' && _recOn && _recPending()) state = _recBad.size ? 'error' : 'syncing';
   el.className = 'sync-status ' + state;
   el.textContent = state === 'synced' ? '✓ 同期済' : state === 'syncing' ? '⟳ 同期中' : state === 'offline' ? '📴 端末に保存中' : '✗ エラー';
   el.title = state === 'offline' ? '電波がないので、この端末に保存しています。つながったら自動でクラウドに送ります' : '';
@@ -46801,6 +46828,7 @@ const SYNC_KEYS = ['delMarks','cows','tasks','calves','calvingRecords','retiredC
   'collectionRecords','collectionRecordsNew','etRecords','fatteningRecords',
   'insemBookDelLog','insemBookRecords','insemBookEdits','staticDonorAIFlags','donorAIRecords','pendingEtList',
   'pendingUseRecords','transferBook','lastCalfNatIdPrefix','memoChips','saleArchive','nuiShortcuts','farmSettings','miscarriageRecords','fattenDeaths','farmTargets','data_version','changeLog','otherFarms'];   // ★ 12/14 otherFarms：農家の一覧（合いことば）も端末どうしでそろえる
+let _recOn = false;   // ★ 1件ずつ保存に切り替わっているか
 let _syncedStr = {};     // クラウドとそろっている値（文字列）。この端末が最後に送った／受け取った値
 let _syncBase = (() => { try { return JSON.parse(localStorage.getItem('_syncBase') || '{}') || {}; } catch (e) { return {}; } })();   // { key: 指紋 }
 let _lastSentSnapshot = _syncedStr;   // 昔の名前（ほかの所から参照されていても動くように）
@@ -47324,7 +47352,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120570';
+const APP_BUILD = '2026120580';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
@@ -47367,7 +47395,7 @@ function initFirebaseSync() {
     try { if (typeof initApp === 'function') initApp(); else { loadData(); renderAll(); } } catch (e) { console.error(e); }
     setSyncStatus('offline');
   }, 6000);
-  dbRef.once('value').then(snapshot => {
+  _recBootGet().then(snapshot => {
     clearTimeout(_bootOffline);
     const startedOffline = _bootDone === 'offline';
     _bootDone = true;
@@ -47378,6 +47406,7 @@ function initFirebaseSync() {
       if (!_staleNow) { const dm = remote.delMarks; _staleNow = _staleByMarks(typeof dm === 'string' ? dm : JSON.stringify(dm || {})); }
       Object.keys(remote).sort((a, b) => { const r = x => x === 'delMarks' ? 0 : x === 'insemBookDelLog' ? 1 : 2; return r(a) - r(b); }).forEach(k => {
         const rv = typeof remote[k] === 'string' ? remote[k] : JSON.stringify(remote[k]);
+        if (k === '_mir' || k === '_mirH') return;
         if (!SYNC_KEYS.includes(k)) { _store.setItem(k, rv); return; }   // _base など同期の対象外はそのまま
         const lv = _store.getItem(k);
         const merged = _syncReconcile(k, rv, lv);
@@ -47408,13 +47437,13 @@ function initFirebaseSync() {
     setTimeout(() => { runVetBackup().catch(e => console.warn('治療の控え', e)); }, 12000);
 
     // リアルタイムリスナー：ほかの端末の変更を、手元のまだ送っていない変更とまとめて取り込む（無視しない）
-    dbRef.on('value', snapshot => {
+    const _onRemote = snapshot => {
       if (window._tabStopped) return;   // 止めた画面は、端末の中身を書きかえない（動いている画面がやる）
       if (_storeWiped()) { _wipeStop(); return; }
       const remote = snapshot.val();
       if (!remote) return;
       if (_checkAppBuild(remote, dbRef) && document.getElementById('build-banner') == null) return;
-      try { _watchUnknownWriter(remote); } catch (e) {}
+      if (!_recOn) try { _watchUnknownWriter(remote); } catch (e) {}
       let changed = false, push = false;
       SYNC_KEYS.forEach(k => {
         if (!(k in remote)) return;
@@ -47430,7 +47459,10 @@ function initFirebaseSync() {
       if (changed) { _syncAfterLocalChange(); }
       if (push) setTimeout(() => { try { saveToFirebase(); } catch (e) {} }, 300);
       setSyncStatus('synced');
-    });
+    };
+    if (_recOn) _recLive(_onRemote); else dbRef.on('value', _onRemote);
+    setTimeout(_mojiBoot, 6000);
+    _recWatchMeta();
   }).catch(() => { setSyncStatus('error'); _firebaseReady = true; });
 }
 
@@ -47445,6 +47477,144 @@ function _wipeStop() {
   let last = 0; try { last = +sessionStorage.getItem('_wipeAt') || 0; sessionStorage.setItem('_wipeAt', String(Date.now())); } catch (e) {}
   if (Date.now() - last > 60000) location.reload();
 }
+/* ===== ★ 1件ずつ保存（12/30 本人の承認。小原農場で確かめてから、ほかの農場へ）=====
+   一覧（牛・予定・授精簿など12種類）を丸ごと送るのをやめ、1件ずつ rec/<農場>/<種類>/<番号> に置く。
+     v＝中身　r＝何回目の直しか　t＝クラウドの時刻　b＝書いた版　o＝並び順　x＝消した印
+   ・送るときは r を必ず1つ進め、直す前の中身を hist に残す。古い中身を見て書いた端末の分は、クラウドのルールが断る → 新しい中身とまとめ直して、もう一度送る
+   ・消すときも中身は残し、x を付けるだけ。「自分で消した印」の無いものは消さずに手元へ戻す
+   ・まとめ方の決まり（_syncReconcile）は、これまでと同じものを使う
+   ・今までの形の一覧も「写し」として書き続ける（交配くんDX・請求書ツール・毎日の控えが読むため。いつでも元のやり方に戻せる） */
+const _REC_KEYS = ['cows', 'tasks', 'calves', 'calvingRecords', 'retiredCows', 'insemBookRecords', 'semenInventory', 'embryoInventory', 'transferBook', 'collectionRecordsNew', 'miscarriageRecords', 'fatteningRecords'];
+const _REC_EXTRA = ['_appBuild', '_base', 'feedTrials', 'externalUseRecords', 'herdLists', 'vetAutoRules'];
+const _recRaw = {}, _recS = {}, _recBusy = {}, _recFail = {}, _recBad = new Map(), _recMirQ = {};   // _recS[k]＝Map(番号 → {v,r,t,o,x})：クラウドで確かめられた中身
+let _recUp = false, _recMirT = 0;
+const _recEnc = id => String(id).replace(/[%.#$\[\]\/\x00-\x1f\x7f]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+const _recPath = (p, k) => `${p}/${dbRef.key}` + (k ? '/' + k : '');
+function _recParse(raw) { const m = new Map(); Object.keys(raw || {}).forEach(e => { const c = raw[e]; if (!c || typeof c.v !== 'string') return; let id; try { id = String(JSON.parse(c.v).id); } catch (x) { return; } m.set(id, { v: c.v, r: +c.r || 1, t: +c.t || 0, o: +c.o || 0, x: c.x === true, u: +c.u || 0 }); }); return m; }
+function _recStr(k) { return '[' + [...(_recS[k] || new Map()).entries()].filter(([, c]) => !c.x).sort((a, b) => a[1].o - b[1].o || (a[0] < b[0] ? -1 : 1)).map(([, c]) => c.v).join(',') + ']'; }
+function _recPending() { return Object.values(_recBusy).some(Boolean) || _recBad.size > 0; }
+function _recT() { try { return JSON.parse(_store.getItem('delMarks') || '{}') || {}; } catch (e) { return {}; } }
+// クラウドで消した印が付いた記録は、手元の「消した印」にも入れる（印だけ遅れて届くと、消した記録が戻ってしまうため）
+function _recMarks(k, S, old) {
+  let T = null, TB = null, L = null; const lv = _store.getItem(k), bm = ((_syncBase[k] || {}).m) || {}, drop = new Set(); if (!lv) return;
+  S.forEach((c, id) => { if (!c.x) return; const o = old && old.get(id); if (o && o.x && o.r === c.r) return;
+    if (!L) { try { L = new Map(JSON.parse(lv).map(x => [x && String(x.id), x])); } catch (e) { L = new Map(); } } const lx = L.get(id); if (!lx) return;
+    T = T || _recT(); const mk = `${k}|i:${id}`;
+    // ほかの端末で消した記録：手元で人が後から直した（_mt が消した時刻より新しい）・戻した（R|）とき以外は、消した方に従う。開いたときの自動の印付けなどで、消した記録が戻らないように
+    if (bm['i:' + id] !== undefined && !(_recLast(lx) > c.t) && !((T['R|' + mk] || 0) > c.t)) drop.add(id); if (!T[mk] && !((T['R|' + mk] || 0) > c.t)) { T[mk] = c.t || Date.now(); T._ch = 1; }
+    if (k === 'insemBookRecords') { TB = TB || _ibTombLoad(); if (!TB['i:' + id]) { TB['i:' + id] = { t: c.t || Date.now() }; TB._ch = 1; } } });
+  if (T && T._ch) { delete T._ch; _syncPut('delMarks', JSON.stringify(T)); } if (TB && TB._ch) { delete TB._ch; _syncPut('insemBookDelLog', JSON.stringify(TB)); }
+  if (drop.size) _syncPut(k, JSON.stringify(JSON.parse(lv).filter(x => !(x && drop.has(String(x.id))))));
+}
+const _recLast = x => Math.max(+x._mt || 0, Date.parse(x.doneAt || '') || 0, +x._undoneAt || 0);   // 人が最後にさわった時刻
+/* この端末で消したのに、クラウドにはまだある記録（送っている最中に消した・圏外で消した・ほかの端末が自動で印を付けた）：消したままにする。
+   消したあとに、ほかの端末で人が直した・作り直した（u）・戻した（R|）ときだけ残す */
+function _recKill(k, S) {
+  const B = _syncBase[k], lv = _store.getItem(k); if (!B || B.t !== 'a' || lv == null) return; const T = _recT(), pre = `${k}|i:`; if (!Object.keys(T).some(x => x.startsWith(pre))) return; let L; try { L = new Set(JSON.parse(lv).map(x => x && String(x.id))); } catch (e) { return; }
+  S.forEach((c, id) => { const t = T[pre + id]; if (!t || c.x || L.has(id) || (T['R|' + pre + id] || 0) > t || c.u > t) return; const x = JSON.parse(c.v); if (_recLast(x) > t) return; B.m['i:' + id] = _syncHash(c.v); delete _syncedStr[k]; });   // _syncedStr：足してすぐ消すと「手元は変えていない」と見えて戻ってしまうので、必ず1件ずつ比べさせる
+}
+// 開いたとき：1件ずつに切り替わっていれば、種類ごとに読む（読み取りはそのまま続けて、ほかの端末の変更を受け取る）。切り替わっていなければ、今までどおり
+// 切り替えの途中（印だけ立っている）で止まっていたら：終わるのを待ち、2分たっても終わらなければ印を下ろして、今までのやり方に戻す（一覧はまだ変わっていないので、そのまま使える）
+async function _recWaitReady() {
+  const R = dbRef.root.child(_recPath('recmeta')), t0 = Date.now(); for (;;) { const m = (await R.once('value')).val(); if (!m || m.on !== true) return false; if (m.ready === true) return true; if (Date.now() - Math.min(+m.at || 0, t0) > (window._recWaitMs || 120000)) { await R.set({ on: false, min: 0, at: firebase.database.ServerValue.TIMESTAMP }); return false; } await new Promise(r => setTimeout(r, 1500)); }
+}
+async function _recBootGet() {
+  let on = false; try { const m = (await dbRef.root.child(_recPath('recmeta')).once('value')).val(); on = !!m && m.on === true && m.ready === true; if (m && m.on === true && m.ready !== true) on = await _recWaitReady(); } catch (e) { on = false; }
+  if (!on) { _recOn = false; return dbRef.once('value'); }
+  _recOn = true; const remote = {}, P = [];
+  const first = (ref, cb) => new Promise((ok, ng) => { let f = true; ref.on('value', s => { cb(s.val(), f); if (f) { f = false; ok(); } }, ng); });
+  _REC_KEYS.forEach(k => P.push(first(dbRef.root.child(_recPath('rec', k)), (v, f) => { _recRaw[k] = v || {}; if (!f && _recUp) _recRecv(k); })));
+  SYNC_KEYS.filter(k => !_REC_KEYS.includes(k)).concat(_REC_EXTRA).forEach(k => P.push(first(dbRef.child(k), (v, f) => { if (v == null) { delete _recRest[k]; return; } _recRest[k] = v; if (!f && _recUp && _recCb && (SYNC_KEYS.includes(k) || k === '_appBuild')) _recCb({ val: () => ({ [k]: v, _appBuild: _recRest._appBuild }) }); })));
+  await Promise.all(P); Object.assign(remote, _recRest);
+  _REC_KEYS.forEach(k => { _recS[k] = _recParse(_recRaw[k]); _recMarks(k, _recS[k], null); _recKill(k, _recS[k]); remote[k] = _recStr(k); });
+  return { val: () => remote };
+}
+const _recRest = {}; let _recCb = null;
+function _recLive(cb) { _recCb = cb; _recUp = true; _REC_KEYS.forEach(_recRecv); setTimeout(_recMirCheck, 15000); }
+function _recWatchMeta() {   // どこかの端末で切り替えた・戻した → 止めて「開き直す」を出す（まだ送っていない記録は手元に残り、開いたあとにまとまる）
+  try { dbRef.root.child(_recPath('recmeta')).on('value', s => { const m = s.val(); if (window._recSwitching) return; if (m && m.on === true && m.ready !== true && !_recOn) { _recWaitReady().then(v => { if (v) _tabStop('rec'); else saveToFirebase(); }).catch(() => {}); return; } const on = !!m && m.on === true && m.ready === true; if (on !== _recOn && !(m && m.on === true && !m.ready)) _tabStop('rec'); }, () => {}); } catch (e) {}
+}
+// クラウドから届いた分を、手元のまだ送っていない変更とまとめる
+function _recRecv(k) {
+  if (!_recUp || window._tabStopped || _recBusy[k]) return; if (_storeWiped()) { _wipeStop(); return; }
+  const S = _recParse(_recRaw[k]), old = _recS[k] || new Map(); let ch = S.size !== old.size; if (!ch) for (const [id, c] of S) { const o = old.get(id); if (!o || o.r !== c.r || o.v !== c.v || o.x !== c.x) { ch = true; break; } }
+  if (ch) {
+    const lv0 = _store.getItem(k); _recMarks(k, S, old); _recKill(k, S); _recS[k] = S; const rv = _recStr(k), lv = _store.getItem(k), m = _syncReconcile(k, rv, lv);
+    if (m !== lv) _syncPut(k, m); if (_storeOK(k, m)) _syncSetBase(k, rv); else _syncDropBase(k);
+    if (m !== lv0) _recAfter();
+  }
+  _recSend(k);
+}
+let _recAfterT = 0; function _recAfter() { try { loadData(); const g = new Set(retiredCows.map(c => c.id)); if (g.size) cows = cows.filter(c => !g.has(c.id)); resetCowSnap(); window._doneSnap = null; } catch (e) { console.error(e); } clearTimeout(_recAfterT); _recAfterT = setTimeout(() => _syncAfterLocalChange(), 60); }   // 中身はすぐ入れかえ（古い中身のまま保存し直さないように）、描き直しは1回にまとめる
+function _recSendAll() { if (_recUp) _REC_KEYS.forEach(_recSend); }
+// 手元とクラウドの違いを1件ずつ出す。消えそうなものは、ここで必ず確かめる
+function _recDiff(k) {
+  const S = _recS[k] || new Map(), rv = _recStr(k), lv = _store.getItem(k); if (lv == null || lv === rv) return null;
+  let m = _syncedStr[k] === rv ? _syncKeepFields(k, rv, _syncKeepFilled(k, rv, _syncBulkGuard(k, rv, lv, lv))) : _syncReconcile(k, rv, lv), L; try { L = JSON.parse(m); } catch (e) { return null; } if (!Array.isArray(L)) return null;
+  let ch = false; const have = new Map(); L.forEach(x => { if (!x || typeof x !== 'object') return; if (x.id == null) { x.id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); ch = true; } if (!have.has(String(x.id))) have.set(String(x.id), x); });
+  const T = _recT(), TB = k === 'insemBookRecords' ? _ibTombLoad() : null, live = [...S.entries()].filter(([, c]) => !c.x); let dels = live.filter(([id]) => !have.has(id)).map(([id]) => id), back = dels.filter(id => !T[`${k}|i:${id}`] && !(TB && TB['i:' + id])); dels = dels.filter(id => !back.includes(id));
+  if (k !== 'tasks' && dels.length >= 10 && dels.length > live.length * 0.2) {   // 一度にたくさん消える：ほかの一覧へ移ったもの（廃用・死亡など）以外は止める
+    const oth = new Set(); _REC_KEYS.filter(z => z !== k && z !== 'tasks').forEach(z => { try { JSON.parse(_store.getItem(z) || '[]').forEach(x => x && oth.add(String(x.id))); } catch (e) {} });
+    const stop = dels.filter(id => !oth.has(id)); if (stop.length >= 10) { const TT = _recT(); stop.forEach(id => { delete TT[`${k}|i:${id}`]; }); _syncPut('delMarks', JSON.stringify(TT)); back = back.concat(stop); dels = dels.filter(id => !stop.includes(id)); }
+  }
+  if (back.length) { back.forEach(id => { const x = JSON.parse(S.get(id).v); L.push(x); have.set(id, x); }); ch = true; _syncLostLog({ k, step: '1件ずつ：消した印が無いので戻した', kept: back.length, ids: back.slice(0, 8) }); }
+  if (ch) m = JSON.stringify(L); if (m !== lv) { _syncPut(k, m); _recAfter(); }
+  const up = []; let mo = 0; S.forEach(c => { if (c.o > mo) mo = c.o; });
+  have.forEach((x, id) => { const c = S.get(id), v = JSON.stringify(x); if (c && !c.x && c.v === v) return; up.push({ id, v, c, o: c ? c.o : ++mo }); });
+  dels.forEach(id => { const c = S.get(id); up.push({ id, v: c.v, c, o: c.o, x: true }); });
+  const ok = up.filter(u => { const b = _recBad.get(k + '|' + u.id); if (b === undefined) return true; if (b === u.v + (u.x ? 'x' : '')) return false; _recBad.delete(k + '|' + u.id); return true; });
+  return ok.length ? ok : null;
+}
+async function _recSend(k) {
+  if (!_recUp || _recBusy[k] || window._tabStopped || !dbRef) return; if (_storeWiped()) { _wipeStop(); return; }
+  const U = _recDiff(k); if (!U) { setSyncStatus('synced'); return; }
+  _recBusy[k] = true; setSyncStatus('syncing'); const TS = firebase.database.ServerValue.TIMESTAMP, one = (_recFail[k] || 0) >= 5; let ng = 0;
+  const pack = A => { const o = {}; A.forEach(u => { const e = _recEnc(u.id), c = u.c; o[`${_recPath('rec', k)}/${e}`] = { v: u.v, r: c ? c.r + 1 : 1, t: TS, b: +APP_BUILD, o: u.o, ...(u.x ? { x: true } : {}), ...(c && c.x && !u.x ? { u: TS } : c && c.u ? { u: c.u } : {}) }; if (c) o[`${_recPath('hist', k)}/${e}/r${c.r}`] = { v: c.v, t: c.t, ...(c.x ? { x: true } : {}) }; }); return o; };
+  try { dbRef.child('_w/' + _devKey()).set({ b: APP_BUILD, t: Date.now(), d: _histDevice() }).catch(() => {}); } catch (e) {}
+  for (let i = 0, n = one ? 1 : 100; i < U.length; i += n) {
+    const A = U.slice(i, i + n); try { await dbRef.root.update(pack(A)); } catch (e) { ng++; if (one) { _recBad.set(k + '|' + A[0].id, A[0].v + (A[0].x ? 'x' : '')); _syncLostLog({ k, step: '1件ずつ：クラウドが断った', ids: [A[0].id], err: String((e && e.message) || e).slice(0, 80) }); } }
+  }
+  _recFail[k] = ng && !one ? (_recFail[k] || 0) + 1 : 0; if (ng < U.length) _recMirror(k);
+  if (ng && !one) await new Promise(r => setTimeout(r, 200 * 2 ** Math.min(_recFail[k], 4) + Math.random() * 200));   // 断られた＝ほかの端末が先に書いた。届いた新しい中身とまとめて、もう一度
+  _recBusy[k] = false; _recRecv(k); setSyncStatus('synced');
+}
+// 写し（今までの形の一覧）
+function _recMirror(k) { _recMirQ[k] = 1; clearTimeout(_recMirT); _recMirT = setTimeout(_recMirFlush, 4000); }
+async function _recMirFlush() {
+  if (!_recUp || window._tabStopped || window._fbOnline === false) { if (Object.keys(_recMirQ).length) _recMirT = setTimeout(_recMirFlush, 15000); return; }
+  const o = {}, ks = Object.keys(_recMirQ).filter(k => !_recBusy[k] && _recS[k]); ks.forEach(k => { const s = _recStr(k); o[k] = s; o['_mir/' + k] = firebase.database.ServerValue.TIMESTAMP; o['_mirH/' + k] = _syncHash(s); delete _recMirQ[k]; });
+  if (ks.length) try { await dbRef.update(o); } catch (e) { console.warn('写し', e); ks.forEach(k => { _recMirQ[k] = 1; }); }
+  if (Object.keys(_recMirQ).length) { clearTimeout(_recMirT); _recMirT = setTimeout(_recMirFlush, 8000); }
+}
+async function _recMirCheck() {   // 写しを書く前に閉じた端末があったとき：開いた端末が書き直す
+  try { const h = (await dbRef.child('_mirH').once('value')).val() || {}; _REC_KEYS.forEach(k => { if (_recS[k] && h[k] !== _syncHash(_recStr(k))) _recMirror(k); }); } catch (e) {}
+}
+/* 切り替え：①今のクラウドを丸ごと控える ②1件ずつ書く ③読み戻して1件ずつ比べる ④印を立てる（ここから古い版は書けない）⑤その間に変わった分をもう一度合わせる ⑥使い始める。途中で合わなければ、印を戻して何も変えない */
+async function recSwitchOn(say) {
+  let done = false; say = say || (() => {}); if (_recOn) return { ok: false, why: 'もう切り替わっています' }; const root = dbRef.root, META = root.child(_recPath('recmeta')); window._recSwitching = true; const TS = firebase.database.ServerValue.TIMESTAMP;
+  const read = async () => { const A = {}; for (const k of _REC_KEYS) { const v = (await dbRef.child(k).once('value')).val(), L = v == null ? [] : typeof v === 'string' ? JSON.parse(v) : v; if (!Array.isArray(L)) throw new Error(k + ' の形が一覧ではありません'); const ids = L.map(x => x && x.id != null ? String(x.id) : null); if (ids.includes(null)) throw new Error(`${k} に番号の無い記録が${ids.filter(x => x === null).length}件あります`); if (new Set(ids).size !== ids.length) throw new Error(`${k} に同じ番号の記録があります：${ids.filter((x, i) => ids.indexOf(x) !== i).slice(0, 5).join('・')}`); A[k] = L; } return A; };
+  const put = async A => { let n = 0; for (const k of _REC_KEYS) { const S = _recParse((await root.child(_recPath('rec', k)).once('value')).val()), U = [], ids = new Set(A[k].map(x => String(x.id)));
+      A[k].forEach((x, i) => { const v = JSON.stringify(x), id = String(x.id), c = S.get(id); if (!c || c.x || c.v !== v || c.o !== (i + 1) * 10) U.push([id, { v, r: c ? c.r + 1 : 1, t: TS, b: +APP_BUILD, o: (i + 1) * 10 }, c]); }); S.forEach((c, id) => { if (!c.x && !ids.has(id)) U.push([id, { v: c.v, r: c.r + 1, t: TS, b: +APP_BUILD, o: c.o, x: true }, c]); });
+      for (let i = 0; i < U.length; i += 100) { const o = {}; U.slice(i, i + 100).forEach(([id, r, c]) => { const e = _recEnc(id); o[`${_recPath('rec', k)}/${e}`] = r; if (c) o[`${_recPath('hist', k)}/${e}/r${c.r}`] = { v: c.v, t: c.t, ...(c.x ? { x: true } : {}) }; }); await root.update(o); n += Math.min(100, U.length - i); say(`${k} ${Math.min(i + 100, U.length)}/${U.length}`); } } return n; };
+  const same = async A => { const bad = [], num = {}; for (const k of _REC_KEYS) { const S = _recParse((await root.child(_recPath('rec', k)).once('value')).val()), L = [...S.entries()].filter(([, c]) => !c.x).sort((a, b) => a[1].o - b[1].o); num[k] = [A[k].length, L.length]; if (L.length !== A[k].length) bad.push(k + ' 件数'); A[k].forEach((x, i) => { if (!L[i] || L[i][0] !== String(x.id) || L[i][1].v !== JSON.stringify(x)) bad.push(k + ' ' + x.id); }); } return { bad, num }; };
+  try {
+    for (let i = 0; i < 40 && SYNC_KEYS.some(k => { const v = _store.getItem(k); return v !== null && v !== _syncedStr[k]; }); i++) { if (i % 10 === 0) saveToFirebase(); await new Promise(r => setTimeout(r, 300)); }
+    if (_REC_KEYS.some(k => { const v = _store.getItem(k); return v !== null && v !== _syncedStr[k]; })) throw new Error('まだ送り終わっていない記録があります。電波のある所でもう一度押してください');
+    say('控えを取っています'); const all = (await dbRef.once('value')).val(); await root.child(`backups/${dbRef.key}/_before_rec_${today()}_${Date.now().toString(36)}`).set(all);
+    await META.set({ on: false, min: 0, at: TS }); let A = await read(); const n = await put(A); let c = await same(A); if (c.bad.length) throw new Error('読み戻した中身が合いません：' + c.bad.slice(0, 5).join('、'));
+    await META.set({ on: true, ready: false, min: +APP_BUILD, at: TS }); const A2 = await read(); if (JSON.stringify(A2) !== JSON.stringify(A)) { A = A2; await put(A); } c = await same(A); if (c.bad.length) throw new Error('読み戻した中身が合いません：' + c.bad.slice(0, 5).join('、'));
+    await META.set({ on: true, ready: true, min: +APP_BUILD, at: TS }); done = true; return { ok: true, n, num: c.num };
+  } catch (e) { try { await META.set({ on: false, min: 0, at: TS }); } catch (x) {} return { ok: false, why: String((e && e.message) || e) }; } finally { if (done) { if (window._recHold) window._tabStopped = 'rec'; else _tabStop('rec'); } else setTimeout(() => { window._recSwitching = false; }, 1500); }
+}
+// 元のやり方に戻す：写しを最新にしてから印を下ろす
+async function recSwitchOff() {
+  let done = false;
+  if (!_recOn) return { ok: false, why: '切り替わっていません' }; window._recSwitching = true;
+  try { for (let i = 0; i < 40 && _recPending(); i++) await new Promise(r => setTimeout(r, 300)); if (_recPending()) throw new Error('まだ送り終わっていない記録があります'); const o = {}, TS = firebase.database.ServerValue.TIMESTAMP; _REC_KEYS.forEach(k => { const s = _recStr(k); o[k] = s; o['_mir/' + k] = TS; o['_mirH/' + k] = _syncHash(s); }); await dbRef.update(o);
+    for (const k of _REC_KEYS) if ((await dbRef.child(k).once('value')).val() !== o[k]) throw new Error(k + ' の写しが合いません');
+    await dbRef.root.child(_recPath('recmeta')).set({ on: false, min: 0, at: TS }); done = true; return { ok: true }; } catch (e) { return { ok: false, why: String((e && e.message) || e) }; } finally { if (done) { if (window._recHold) window._tabStopped = 'rec'; else _tabStop('rec'); } else setTimeout(() => { window._recSwitching = false; }, 1500); }
+}
+window.recSwitchOn = recSwitchOn; window.recSwitchOff = recSwitchOff; window._recT_ = { on: () => _recOn, S: _recS, busy: _recBusy, fail: _recFail, bad: _recBad, str: _recStr, flush: _recMirFlush, dirty: () => _REC_KEYS.filter(k => { const L = new Map(JSON.parse(_store.getItem(k) || '[]').map(x => [String(x.id), JSON.stringify(x)])), S = [..._recS[k]].filter(([, c]) => !c.x); return L.size !== S.length || S.some(([i, c]) => L.get(i) !== c.v); }) };
 function saveToFirebase() {
   if (!dbRef || !currentUser) return;
   if (_storeWiped()) { _wipeStop(); return; }
@@ -47457,7 +47627,8 @@ function saveToFirebase() {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     if (_storeWiped()) { _wipeStop(); return; }
-    const changedKeys = SYNC_KEYS.filter(k => { const v = _store.getItem(k); return v !== null && v !== _syncedStr[k]; });
+    if (_recOn) _recSendAll();
+    const changedKeys = SYNC_KEYS.filter(k => { if (_recOn && _REC_KEYS.includes(k)) return false; const v = _store.getItem(k); return v !== null && v !== _syncedStr[k]; });
     if (!changedKeys.length) { setSyncStatus('synced'); isSyncing = false; return; }
     // ★ 2026/11/21b：どの端末（どの版）が書いたかの印。印なしで中身が変わったら「古い版の画面が書いた」とわかる
     try { dbRef.child('_w/' + _devKey()).set({ b: APP_BUILD, t: Date.now(), d: _histDevice() }).catch(() => {}); } catch (e) {}
