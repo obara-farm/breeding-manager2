@@ -25951,7 +25951,6 @@ function renderStats() {
         </div>
       </div>
       ${etTotal ? `<div style="font-size:11px;color:var(--muted);margin-top:10px;text-align:center;">ET合計: ${etPos} / ${etTotal} 頭（${etRate}%）</div>` : ''}
-      ${etExcluded ? `<div style="font-size:10px;color:var(--warn);margin-top:4px;text-align:center;">※ ${[...ET_RATE_EXCLUDE.map(x=>x.label), ...((window.FARM_CFG && window.FARM_CFG.excludeEmbryoYear) ? [window.FARM_CFG.excludeEmbryoYear + '製造の受精卵'] : [])].join('／')} の${etExcluded}件は集計から除外</div>` : ''}
       ` : '<div style="color:var(--muted);font-size:13px;text-align:center;padding:10px;">妊鑑結果を記録すると受胎率が表示されます</div>'}
     </div>
 
@@ -47352,7 +47351,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120580';
+const APP_BUILD = '2026120581';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
