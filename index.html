@@ -510,6 +510,55 @@ body:not(.is-home) #undo-toast{bottom:calc(76px + env(safe-area-inset-bottom));}
 #app-dialog .ad-cancel{background:var(--bg3);color:var(--text);}
 #app-dialog .ad-ok{background:var(--accent2);border-color:var(--accent2)!important;color:#04130a;}
 #app-dialog .ad-ok.danger{background:var(--danger);border-color:var(--danger)!important;color:#fff;}
+/* ★ 版0582：マス */
+#pen-sheet{position:fixed;inset:0;z-index:9200;background:#0f1117;color:#e2e8f0;display:flex;flex-direction:column;}
+#pen-sheet button{font-family:inherit;cursor:pointer;color:inherit;white-space:normal;}
+#pen-sheet .pn-h{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid #2a3050;}
+#pen-sheet .pn-h button{background:#1e2130;border:1px solid #3a3f5c;border-radius:10px;padding:9px 12px;font-size:14px;flex:none;}
+#pen-sheet .pn-h b{font-size:17px;min-width:0;overflow-wrap:anywhere;}
+#pen-sheet .pn-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;}
+#pen-sheet .pn-w{max-width:720px;margin:0 auto;padding:12px;}
+#pen-sheet .pn-b .pn-w{padding-bottom:30px;}
+#pen-sheet .pn-f{border-top:1px solid #2a3050;background:#0f1117;padding-bottom:env(safe-area-inset-bottom);}
+#pen-sheet input{width:100%;box-sizing:border-box;height:46px;font-size:16px;margin:0 0 10px;}
+#pen-sheet .pn-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
+#pen-sheet .pn-tabs button{flex:1 1 22%;min-width:76px;background:#1a1f2e;border:1.5px solid #2a3050;border-radius:10px;padding:8px 4px;font-size:13px;font-weight:700;line-height:1.3;}
+#pen-sheet .pn-tabs button.on{border-color:#22c55e;color:#4ade80;background:rgba(34,197,94,.12);}
+#pen-sheet .pn-tabs small{display:block;font-size:11px;font-weight:400;color:#94a3b8;}
+#pen-sheet .pn-none,#pen-sheet .pn-2,#pen-sheet .pn-u{display:block;width:100%;border-radius:12px;padding:12px;font-size:14px;font-weight:700;line-height:1.4;margin:0 0 12px;}
+#pen-sheet .pn-none{background:#1e2130;border:1px solid #fbbf24;color:#fbbf24;}
+#pen-sheet .pn-2{background:none;border:1.5px solid #22c55e;color:#4ade80;margin-top:14px;}
+#pen-sheet .pn-u{background:none;border:1px solid #3a3f5c;color:#cbd5e1;}
+#pen-sheet .pn-u small{display:block;font-weight:400;font-size:12px;color:#94a3b8;margin-top:2px;}
+#pen-sheet .pn-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+#pen-sheet .pn-c{background:#1a1f2e;border:1px solid #2a3050;border-radius:10px;padding:8px 9px;min-height:84px;text-align:left;display:flex;flex-direction:column;gap:3px;}
+#pen-sheet .pn-c.e{border-style:dashed;border-color:#4ade80;}
+#pen-sheet .pn-c .t{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:700;}
+#pen-sheet .pn-c .t b{font-size:19px;}
+#pen-sheet .pn-c .s i{font-style:normal;display:inline-block;margin-right:6px;font-size:13px;}
+#pen-sheet .pn-c .m{font-size:12px;color:#94a3b8;}
+#pen-sheet .pn-s{font-size:13px;color:#a7b2c6;line-height:1.6;margin:0 0 6px;}
+#pen-sheet .pn-t{font-size:14px;font-weight:700;margin:16px 0 8px;}
+#pen-sheet .pn-n{font-size:13px;color:#94a3b8;padding:8px 2px;}
+#pen-sheet .pn-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;box-sizing:border-box;background:#1a1f2e;border:1px solid #2a3050;border-radius:10px;padding:9px 11px;margin:0 0 6px;text-align:left;cursor:pointer;font-size:14px;}
+#pen-sheet .pn-r.on{border-color:#22c55e;background:rgba(34,197,94,.08);}
+#pen-sheet .pn-r .i{flex:1;min-width:0;overflow-wrap:anywhere;}
+#pen-sheet .pn-r .i b{font-size:16px;}
+#pen-sheet .pn-r .i small{display:block;font-size:12px;color:#a7b2c6;margin-top:1px;}
+#pen-sheet .pn-r .w{font-size:13px;color:#4ade80;}
+#pen-sheet .pn-r .k{width:24px;height:24px;border-radius:7px;border:2px solid #475569;display:inline-flex;align-items:center;justify-content:center;font-weight:900;flex:none;box-sizing:border-box;}
+#pen-sheet .pn-r.on .k{background:#22c55e;border-color:#22c55e;color:#04120a;}
+#pen-sheet .pn-r .z{flex:1 1 100%;display:flex;align-items:center;gap:6px;}
+#pen-sheet .pn-r .z button{width:42px;height:40px;border-radius:9px;border:1px solid #3a3f5c;background:none;font-size:15px;font-weight:800;}
+#pen-sheet .pn-r .z button.on{background:#22c55e;color:#04120a;border-color:#22c55e;}
+#pen-sheet .pn-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px;margin:0 0 10px;}
+#pen-sheet .pn-p{background:#1a1f2e;border:1.5px solid #2a3050;border-radius:10px;padding:7px 2px;line-height:1.25;}
+#pen-sheet .pn-p b{display:block;font-size:18px;}#pen-sheet .pn-p small{font-size:12px;color:#a7b2c6;}
+#pen-sheet .pn-p.e{border-style:dashed;border-color:#4ade80;}
+#pen-sheet .pn-p.on{background:#22c55e;border-style:solid;border-color:#22c55e;color:#04120a;}#pen-sheet .pn-p.on small{color:#04120a;}
+#pen-sheet .pn-go{width:100%;min-height:54px;border-radius:12px;border:none;background:#22c55e;color:#04120a;font-size:16px;font-weight:900;padding:8px;}
+#pen-sheet .pn-go:disabled{opacity:.45;}
+#pen-sheet .pn-r .i .pr{display:block;font-size:13px;line-height:1.5;margin-top:3px;color:#cbd5e1;}#pen-sheet .pn-r .i .pr b{font-size:14px;color:#e2e8f0;}
 /* 元に戻す */
 #undo-toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,140%);background:#111827;border:1px solid var(--border);color:var(--text);border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13px;z-index:9000;box-shadow:0 6px 24px rgba(0,0,0,.5);transition:transform .25s;max-width:calc(100vw - 32px);}
 #undo-toast:not(.show){opacity:0;visibility:hidden;pointer-events:none;}
@@ -4444,12 +4493,12 @@ function resetCalfSnap() { try { resetGenSnap(); } catch (e) {} _calfSnap = new 
    前は1頭に1つの時刻しか無く、古い記録を持った端末が「移動」だけ足して保存すると、1頭まるごと新しい扱いになって、
    ほかの端末で入れた番号や「済」が消えた（26-c66・c67・c68 の個体識別番号が R8 12/20〜22 に消えた）。
    この画面で本当に変えた項目だけに時刻が付くので、古い記録を読みこんだだけでは時刻は付かない */
-const _FT_SKIP = { cows: ['id', 'status', 'dueDate', 'twin', 'dueManual', 'events', 'moves', 'ageYears', 'aiDate', 'etDate', 'calvingDate', 'cidrStartDate', 'etStartDate', 'donorStartDate', 'estrusDate', 'pregDate', 'lastCollectionDate'], calves: ['id', 'moves', 'autoT', 'events'], fatteningRecords: ['id'], calvingRecords: ['id'], miscarriageRecords: ['id'], collectionRecordsNew: ['id'], retiredCows: ['id', 'events', 'moves'], insemBookRecords: ['id', 'n', 'q'] };
+const _FT_SKIP = { cows: ['id', 'status', 'dueDate', 'twin', 'dueManual', 'events', 'moves', 'pens', 'ageYears', 'aiDate', 'etDate', 'calvingDate', 'cidrStartDate', 'etStartDate', 'donorStartDate', 'estrusDate', 'pregDate', 'lastCollectionDate'], calves: ['id', 'moves', 'pens', 'autoT', 'events'], fatteningRecords: ['id'], calvingRecords: ['id'], miscarriageRecords: ['id'], collectionRecordsNew: ['id'], retiredCows: ['id', 'events', 'moves', 'pens'], insemBookRecords: ['id', 'n', 'q'] };
 const _ftEmpty = v => v == null || v === '' || v === false || (typeof v === 'object' && !Object.keys(v).length);
 function _stampFields(c, o, n, now, skip) {
   if (!o) return; let A, B; try { A = JSON.parse(o); B = JSON.parse(n); } catch (e) { return; }
   const F = Object.assign({}, c._ft || {}); let ch = false;
-  new Set([...Object.keys(A), ...Object.keys(B)]).forEach(p => { if (p[0] === '_' || p === 'id' || p === 'events' || p === 'moves' || (skip && skip.includes(p))) return; if (JSON.stringify(A[p]) !== JSON.stringify(B[p])) { F[p] = now; ch = true; } });
+  new Set([...Object.keys(A), ...Object.keys(B)]).forEach(p => { if (p[0] === '_' || p === 'id' || p === 'events' || p === 'moves' || p === 'pens' || (skip && skip.includes(p))) return; if (JSON.stringify(A[p]) !== JSON.stringify(B[p])) { F[p] = now; ch = true; } });
   if (ch) c._ft = F;
   const ta = A.tags || [], tb = B.tags || []; if (JSON.stringify(ta) !== JSON.stringify(tb)) { const G = Object.assign({}, c._tg || {}); tb.forEach(t => { if (!ta.includes(t)) G[t] = now; }); ta.forEach(t => { if (!tb.includes(t)) G[t] = -now; }); c._tg = G; }   // ★ 版0512：タグは1つずつ、付けた時刻（＋）・外した時刻（−）を残す
 }
@@ -19262,7 +19311,7 @@ function _barnMembers() {
 let _be = null;
 function openBarnEditor() {
   const m = _barnMembers();
-  _be = { list: getBarns().map(b => ({ orig: b, name: b, n: (m[b] || []).length, del: false })), hideEmpty: !!(farmTargets && farmTargets._barnHideEmpty) };
+  _be = { list: getBarns().map(b => ({ orig: b, name: b, n: (m[b] || []).length, del: false, pn: _penOn() && (_penN(b) || /育成|肥育/.test(b)) ? _penN(b) : null })), hideEmpty: !!(farmTargets && farmTargets._barnHideEmpty) };
   _beRender();
 }
 function _beRender() {
@@ -19279,7 +19328,7 @@ function _beRender() {
       <button onclick="_beMove(${i},-1)" style="background:var(--bg3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 7px;cursor:pointer;">↑</button>
       <button onclick="_beMove(${i},1)" style="background:var(--bg3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 7px;cursor:pointer;">↓</button>
       <button onclick="${b.n ? `appAlert('${E(b.orig)} には${b.n}頭いるので消せません。先に別の牛舎へ移してください')` : `_be.list[${i}].del=true;_beRender()`}" style="background:none;border:1px solid ${b.n ? 'var(--border)' : 'var(--danger)'};color:${b.n ? 'var(--muted)' : 'var(--danger)'};border-radius:6px;padding:4px 7px;cursor:pointer;">🗑</button>
-    </div>`).join('')}
+    </div>${b.pn != null ? `<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);margin:0 0 10px 4px;">マスの数<input type="number" inputmode="numeric" min="0" max="26" value="${E(b.pn)}" oninput="_be.list[${i}].pn=this.value" style="width:70px;margin:0;font-size:14px;">0は分けない</label>` : ''}`).join('')}
     <div style="display:flex;gap:6px;margin:10px 0;"><input id="be-new" value="${E(_be.nw || '')}" oninput="_be.nw=this.value" placeholder="新しい牛舎の名前" style="flex:1;margin:0;"><button class="btn btn-secondary" style="font-size:12px;padding:6px 12px;" onclick="const v=document.getElementById('be-new').value.trim();if(v){_be.list.push({orig:null,name:v,n:0,del:false});_be.nw='';_beRender();}">＋ 足す</button></div>
     <label style="display:flex;gap:8px;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--text);margin-bottom:12px;"><input type="checkbox" ${_be.hideEmpty ? 'checked' : ''} onchange="_be.hideEmpty=this.checked" style="width:20px;height:20px;"> 0頭の牛舎は隠す（たたむ）</label>
     <button class="btn btn-primary" style="width:100%;" onclick="saveBarnEditor()">保存する</button>
@@ -19308,6 +19357,7 @@ function healBarnNames() {
   const to = n => { let x = n, k = 0; while (!B.includes(x) && k++ < 9) { const r = L.filter(z => z.a === x).pop(); if (!r) break; x = r.b; } return B.includes(x) ? x : n; }; let n = 0;
   [...cows, ...(retiredCows || [])].forEach(c => (c.events || []).forEach(e => { if (e && e.type === 'move' && e.to && !B.includes(e.to)) { const x = to(e.to); if (x !== e.to) { e.to = x; c._mt = Date.now(); n++; } } }));
   calves.forEach(c => (c.moves || []).forEach(m => { if (m && m.to && !B.includes(m.to)) { const x = to(m.to); if (x !== m.to) { m.to = x; c._mt = Date.now(); n++; } } }));
+  [...cows, ...(retiredCows || []), ...calves].forEach(c => (Array.isArray(c.pens) ? c.pens : []).forEach(e => { if (e && e.b && !B.includes(e.b)) { const x = to(e.b); if (x !== e.b) { e.b = x; c._mt = Date.now(); n++; } } }));
   if (n) _barnsCache = null; return n;
 }
 async function saveBarnEditor() {
@@ -19334,13 +19384,16 @@ async function saveBarnEditor() {
       keep = keep.filter((b, i) => !dropIdx.has(i));
     }
   }
+  if (_penOn()) { const A = _penAll(), ng = keep.find(b => b.orig && b.pn != null && A.some(x => x.b === b.orig && x.p && _PEN_ABC.indexOf(x.p) >= Math.floor(+b.pn || 0))); if (ng) { appAlert(`「${ng.name}」の、なくすマスに牛がいます。先にほかのマスへ移してください。`); return; } }   // ★ 版0582
   const names = keep.map(b => b.name);
   const ren = {}; keep.forEach(b => { if (b.orig && b.orig !== b.name) ren[b.orig] = b.name; }); merged.forEach(([a, b]) => { ren[a] = b; });
   armUndo('牛舎の編集を保存しました');
   if (Object.keys(ren).length) {
     cows.concat(retiredCows || []).forEach(c => (c.events || []).forEach(e => { if (e.type === 'move' && ren[e.to]) e.to = ren[e.to]; }));
     calves.forEach(c => (c.moves || []).forEach(mv => { if (ren[mv.to]) mv.to = ren[mv.to]; }));
+    cows.concat(retiredCows || [], calves).forEach(c => (Array.isArray(c.pens) ? c.pens : []).forEach(e => { if (e && ren[e.b]) e.b = ren[e.b]; }));
   }
+  if (_penOn()) { const P = Object.assign({}, farmTargets._pens || {}); keep.forEach(b => { if (b.pn != null) P[b.name] = Math.max(0, Math.min(26, Math.floor(+b.pn) || 0)); }); farmTargets._pens = P; }   // ★ 版0582
   if (Object.keys(ren).length) { const lim = Date.now() - 60 * 86400000; farmTargets._barnRen = [...(Array.isArray(farmTargets._barnRen) ? farmTargets._barnRen : []).filter(x => x && x.at > lim), ...Object.entries(ren).map(([a, b]) => ({ a, b, at: Date.now() }))].slice(-40); }   // ★ 版0516
   farmTargets._barns = names; farmTargets._barnsAt = Date.now(); _barnsCache = null;   // ★ 版0461：いつ直したかを残す（ほかの端末の古い一覧に押し戻されないように）
   // ★ 版0357：はじめの設定（産室・戻す牛舎・子牛がいる牛舎）に書いてある名前も、変えた・まとめた先の名前にそろえる
@@ -19367,17 +19420,19 @@ function renderBarnBoard() {
   const emptyN = names.filter(b => !(m[b] || []).length).length;
   if (hideEmpty) names = names.filter(b => (m[b] || []).length);
   const total = Object.values(m).reduce((n, l) => n + l.length, 0);
+  const pnm = x => { const b = window._barnCur; if (!_penN(b)) return ''; const p = _penOf(x.kind, x.c, b); return `<span title="マス" style="flex:none;width:20px;text-align:center;font-size:16px;font-weight:800;color:${p ? '#4ade80' : '#64748b'};">${p || '−'}</span>`; };   // ★ 版0582
   const row = x => {
     const ck = (k) => `<input type="checkbox" ${_barnSel.has(k) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="_barnToggle('${E(k)}',this.checked)" style="width:20px;height:20px;flex-shrink:0;margin:0;">`;
     if (x.kind === 'cow') { const c = x.c; let st = ''; try { st = cowDisplayStatus(c).label; } catch (e) {}
-      return `<div data-barn-hit="cow:${E(c.id)}" onclick="showCowDetail('${E(c.id)}')" style="display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--border);cursor:pointer;">${ck('cow:' + c.id)}${_barnRowBody(x, st)}</div>`; }
+      return `<div data-barn-hit="cow:${E(c.id)}" onclick="showCowDetail('${E(c.id)}')" style="display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--border);cursor:pointer;">${ck('cow:' + c.id)}${pnm(x)}${_barnRowBody(x, st)}</div>`; }
     const c = x.c, mo = c.dob ? Math.floor(diffDays(td, c.dob) / 30.4) : null;
-    return `<div data-barn-hit="calf:${E(c.id)}" onclick="goCalfCard('${E(c.id)}')" style="display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--border);cursor:pointer;">${ck('calf:' + c.id)}${_barnRowBody(x)}</div>`;
+    return `<div data-barn-hit="calf:${E(c.id)}" onclick="goCalfCard('${E(c.id)}')" style="display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--border);cursor:pointer;">${ck('calf:' + c.id)}${pnm(x)}${_barnRowBody(x)}</div>`;
   };
   box.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;overflow:hidden;">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg3);gap:8px;"><b style="font-size:13px;">🏠 牛群リスト</b><span style="font-size:12px;color:var(--muted);flex:1;">在籍 ${total}頭</span><button onclick="openBarnEditor()" style="background:none;border:1px solid var(--border);color:var(--muted);font-size:11px;padding:3px 10px;border-radius:12px;cursor:pointer;">⚙ 牛舎を編集</button></div>
     <div style="padding:8px 12px 4px;"><input type="search" id="barn-q" value="${E(window._barnQ || '')}" placeholder="🔍 どこにいる？ 耳標・名前・識別番号の4けた" autocomplete="off" oninput="window._barnQ=this.value;_barnFind()" style="width:100%;box-sizing:border-box;margin:0;font-size:15px;"></div>
     <div id="barn-found"></div>
+    ${_penOn() && _penBarns().length ? `<div style="padding:2px 12px 8px;"><button type="button" onclick="penOpen()" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--accent2);background:none;color:var(--accent);font-size:14px;font-weight:700;cursor:pointer;">マスを見る・マスごと動かす</button></div>` : ''}
     ${_barnSel.size ? `<div style="position:sticky;top:0;z-index:5;padding:10px 12px;background:#0b2a12;border-bottom:1px solid var(--accent2);">
       <div style="font-size:13px;font-weight:800;margin-bottom:6px;">✅ ${_barnSel.size}頭を選んでいます → 移動先</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -19397,6 +19452,220 @@ function renderBarnBoard() {
     ${emptyN && (hideEmpty || window._barnShowEmpty) ? `<div onclick="window._barnShowEmpty=!window._barnShowEmpty;renderBarnBoard()" style="padding:8px 12px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);cursor:pointer;">${hideEmpty ? `▸ 0頭の牛舎 ${emptyN}か所を隠しています（タップで出す）` : '▴ 0頭の牛舎を隠す'}</div>` : ''}
   </div>`;
   try { _barnFind(); } catch (e) {}
+}
+
+/* ★ 版0582（2026/12/31）：🔲 マス（小原農場だけ）
+   ・肥育舎①12・肥育舎②7・育成舎②4 のように、牛舎の中を A・B・C… のマスに分ける。数は「牛舎を編集」で直せる（farmTargets._pens）
+   ・どのマスにいるかは牛のほうに持つ（pens：{d:日付, b:牛舎, p:マス, at:書いた時刻, g:1回分の番号}）。マスに「廃用用」「黒毛用」の決まりは持たせない。そのとき居る牛だけを見る
+   ・動かすときは行き先のマスを名前で書く（「1つ先」とは書かない）ので、2台で同時に押しても2マス進まない
+   ・牛舎を出た牛は、戻ってきても前のマスには入らない（そのあとの移動の記録のほうが新しいので） */
+const _PEN_ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function _penOn() { return !!(window.FARM_CFG && FARM_CFG.farmId === 'obara'); }
+function _penN(b) {
+  if (!_penOn() || !b) return 0; const P = (typeof farmTargets !== 'undefined' && farmTargets && farmTargets._pens) || {};
+  if (P[b] != null) return Math.max(0, Math.min(26, Math.floor(+P[b]) || 0));
+  return /肥育/.test(b) && /[①1１]/.test(b) ? 12 : /肥育/.test(b) && /[②2２]/.test(b) ? 7 : /育成/.test(b) && /[②2２]/.test(b) ? 4 : 0;
+}
+function _penLastMove(kind, c) { if (kind === 'ret') return null; const m = kind === 'cow' ? cowMoves(c) : calfMoves(c); return m.length ? m[m.length - 1] : null; }
+function _penLast(c) { let r = null; (Array.isArray(c.pens) ? c.pens : []).forEach(e => { if (e && (!r || (e.at || 0) >= (r.at || 0))) r = e; }); return r; }
+function _penOf(kind, c, b) {
+  const e = _penLast(c); if (!e || !e.p || e.b !== b) return ''; const i = _PEN_ABC.indexOf(e.p); if (i < 0 || i >= _penN(b)) return '';
+  const m = _penLastMove(kind, c); return m && m.date > e.d ? '' : e.p;
+}
+// 今いる牛ぜんぶ。k:'calf:ID'・'cow:ID'・'ret:ID'（ret＝廃用肥育の親牛。牛舎の記録は持たないので、入れたマスの牛舎を見る）
+function _penAll() {
+  const M = _barnMembers(), out = [];
+  Object.keys(M).forEach(b => M[b].forEach(x => out.push({ k: x.kind + ':' + x.c.id, kind: x.kind, c: x.c, b, p: _penOf(x.kind, x.c, b) })));
+  (retiredCows || []).forEach(c => { if (!c || c.retireExit !== 'fatten' || c.shipDate || cows.some(x => x.id === c.id)) return; const e = _penLast(c), b = e && e.p ? e.b : ''; out.push({ k: 'ret:' + c.id, kind: 'ret', c, b, p: b ? _penOf('ret', c, b) : '' }); });
+  return out;
+}
+function _penBreed(x) { return x.kind === 'ret' ? '経産廃用' : _barnBreedOf(x) || (/^(F1|交雑)/.test(x.c.breed || '') ? 'F1' : '品種なし'); }
+function _penMix(L) { const m = {}; L.forEach(x => { const b = _penBreed(x); m[b] = (m[b] || 0) + 1; }); return Object.entries(m).sort((a, z) => z[1] - a[1]); }
+function _penMo(x) { const d = x.c.dob || (x.kind !== 'calf' && (getMasterCow(x.c.id) || {}).dob) || ''; return d ? Math.floor(diffDays(today(), d) / 30.4) : null; }
+function _penNm(x) { return x.kind === 'calf' ? (x.c.earTagId || '耳標なし') : x.c.id; }
+function _penNat(x) { try { return String((x.kind === 'calf' ? x.c.nationalId : (getMasterCow(x.c.id) || {}).nationalId || x.c.nationalId) || '').replace(/\D/g, ''); } catch (e) { return ''; } }
+function _penNid(x) { const n = _penNat(x); return n.length >= 5 ? n.slice(-5, -1) + '-' + n.slice(-1) : ''; }
+function _penBarns() { return getBarns().filter(b => _penN(b) > 0).sort((a, z) => (/育成/.test(a) ? 0 : 1) - (/育成/.test(z) ? 0 : 1) || a.localeCompare(z, 'ja')); }
+function _penTabs() { const o = b => /育成/.test(b) ? 0 : 1; return getBarns().filter(b => _penN(b) > 0 || (/育成/.test(b) && !_isMaternity(b))).sort((a, z) => o(a) - o(z) || a.localeCompare(z, 'ja')); }
+let _pn = null;
+function penOpen(b) { _pn = { b: b || _penBarns()[0], v: 'grid', q: '', sel: new Set(), sc: {}, date: today(), to: null, off: new Set() }; if (!_penN(_pn.b)) _penBarnMv(_pn.b); else _penDraw(); }
+function penClose() { _pn = null; document.getElementById('pen-sheet')?.remove(); try { renderBarnBoard(); } catch (e) {} }
+function _penShow(title, back, body, foot, keep) {
+  let w = document.getElementById('pen-sheet'); const top = keep && w ? (w.querySelector('.pn-b') || {}).scrollTop || 0 : 0;
+  if (!w) { w = document.createElement('div'); w.id = 'pen-sheet'; document.body.appendChild(w); }
+  w.innerHTML = `<div class="pn-h"><button type="button" onclick="${back ? 'penBack()' : 'penClose()'}">${back ? '‹ もどる' : '✕ 閉じる'}</button><b>${title}</b></div><div class="pn-b"><div class="pn-w">${body}</div></div>${foot ? `<div class="pn-f"><div class="pn-w">${foot}</div></div>` : ''}`;
+  w.querySelector('.pn-b').scrollTop = top;
+}
+function penBack() { if (!_pn) return; const P = _pn; if (!_penN(P.b)) P.b = _penBarns()[0]; Object.assign(P, { v: 'grid', sel: new Set(), sc: {}, to: null, off: new Set(), q: '' }); _penDraw(); }
+function _penDraw(keep) { if (!_pn) return; ({ grid: _penGrid, mv: _penMv, set: _penSet, adv: _penAdv })[_pn.v](keep); }
+function _penBarnMv(b) { Object.assign(_pn, { b, v: 'mv', from: { b, p: '' }, sel: new Set(), sc: {}, to: null, tb: '' }); _penSnap(); _penDraw(); }
+function penTab(b) { _pn.b = b; if (_penN(b)) { _pn.v = 'grid'; _penDraw(); } else _penBarnMv(b); }
+function _penTabHTML(A) { return `<div class="pn-tabs">${_penTabs().map(b => `<button type="button" class="${_pn.b === b ? 'on' : ''}" data-b="${_stEsc(b)}" onclick="penTab(this.dataset.b)">${_stEsc(b)}<small>${A.filter(x => x.b === b).length}頭</small></button>`).join('')}</div>`; }
+function _penNone(b, A) { return A.filter(x => (x.b === b && !x.p) || (x.kind === 'ret' && !x.p && /肥育/.test(b))); }
+function _penGrid(keep) {
+  const E = _stEsc, b = _pn.b, A = _penAll(), n = _penN(b), L = A.filter(x => x.b === b && x.p), none = _penNone(b, A);
+  const cell = p => { const S = L.filter(x => x.p === p), mo = S.map(_penMo).filter(v => v != null);
+    return `<button type="button" class="pn-c${S.length ? '' : ' e'}" data-p="${p}" onclick="penPick(this.dataset.p)"><span class="t"><b>${p}</b><span>${S.length ? S.length + '頭' : '空き'}</span></span>${S.length ? `<span class="s">${_penMix(S).map(([k, v], i, a) => `<i>${E(k)}${a.length > 1 ? ' ' + v : ''}</i>`).join('')}</span><span class="m">${mo.length ? (Math.min(...mo) === Math.max(...mo) ? mo[0] : Math.min(...mo) + '〜' + Math.max(...mo)) + 'か月' : ''}</span>` : ''}</button>`; };
+  const last = _penBatch(A), adv = _penPlan(b, A, null);
+  _penShow('マス', false, `<input type="search" id="pn-q" autocomplete="off" placeholder="🔍 1頭さがす（耳標・名前・番号の4けた）" value="${E(_pn.q)}" oninput="_pn.q=this.value;_penHits()"><div id="pn-hits"></div>
+    ${_penTabHTML(A)}
+    ${none.length ? `<button type="button" class="pn-none" onclick="_pn.v='set';_pn.sel=new Set();_pn.to=null;_pn.q='';_penDraw()">まだマスに入っていない牛 ${none.length}頭　入れる ›</button>` : ''}
+    <div class="pn-g">${[..._PEN_ABC.slice(0, n)].map(cell).join('')}</div>
+    ${adv ? `<button type="button" class="pn-2" onclick="_pn.v='adv';_pn.off=null;_penDraw()">空いた ${adv.i} へ、1マスずつ進める</button>` : ''}
+    <button type="button" class="pn-u" data-b="${E(b)}" onclick="penPrint(this.dataset.b)">🖨 ${E(b)}に貼る一覧を印刷<small>番号・父・母をマスごとに</small></button>
+    ${last ? `<button type="button" class="pn-u" onclick="penUndo()">↩ 直前の移動を取り消す<small>${E(last.txt)}</small></button>` : ''}`, '', keep);
+  _penHits();
+}
+function _penHits() {
+  const box = document.getElementById('pn-hits'); if (!box || !_pn) return; const q = String(_pn.q || '').trim(); if (!q) { box.innerHTML = ''; return; }
+  const E = _stEsc, T = new Set(_penTabs()), H = _penAll().filter(x => (T.has(x.b) || x.kind === 'ret') && cowQueryMatch(q, { id: _penNm(x), name: x.kind === 'calf' ? x.c.name : (cowDisplayName(x.c.id) || x.c.name), nationalId: _penNat(x) })).slice(0, 12);
+  box.innerHTML = H.length ? H.map(x => `<button type="button" class="pn-r" data-k="${E(x.k)}" onclick="penFrom(this.dataset.k)">${_penWho(x)}<span class="w">${x.b ? E(x.b) + (x.p ? ' <b>' + x.p + '</b>' : '') : '場所なし'} ›</span></button>`).join('') : '<div class="pn-n">見つかりません（育成舎・肥育舎にいる牛だけを探します）</div>';
+}
+// 父と母（お父さまに聞かれたとき、マスの画面で答えられるように）。受精卵の子の母は、産んだ牛ではなくドナー
+function _penPed(x) {
+  const m = _barnPed(x.kind === 'ret' ? { kind: 'cow', c: x.c } : x).match(/^<div[^>]*>([^<]*?) × ([^<]*)/), E = _stEsc, c = x.c, o = { f: m && m[1] !== '父？' ? m[1] : '', g: m && m[2] && m[2].trim() !== '？' ? m[2].trim() : '', d: '', et: '' };   // f・g・d・et は表示用に直してある文字
+  if (x.kind === 'calf') { const n = c.damId ? damNameOf(c.damId, c) : c.damName || '', d = c.damId ? E(c.damId) + (n && n !== c.damId ? ' ' + E(n) : '') : E(n); if (c.insemType === 'et') { o.d = E(c.donor || ''); o.et = `受精卵${d ? '・産んだ牛 ' + d : ''}`; } else o.d = d; }
+  else o.d = E(c.dam || (getMasterCow(c.id) || {}).dam || '');
+  return o;
+}
+function _penPar(x) { const o = _penPed(x); return `<span class="pr">父 <b>${o.f || '？'}</b>　母 <b>${o.d || '？'}</b>${o.et ? `（${o.et}）` : ''}${o.g ? `　母の父 ${o.g}` : ''}</span>`; }
+// 🖨 牛舎に貼る一覧（マスごとに1枠。A4に2枠ずつ、切って貼れる）。父・母が分からない牛は、手で書けるように下線だけにする
+function _penPrintHTML(b) {
+  const E = _stEsc, A = _penAll().filter(x => x.b === b), ord = (a, z) => (_penMo(z) || 0) - (_penMo(a) || 0) || _penNid(a).localeCompare(_penNid(z)), G = [..._PEN_ABC.slice(0, _penN(b))].map(p => [p, A.filter(x => x.p === p).sort(ord)]).filter(g => g[1].length), R = A.filter(x => !x.p).sort(ord);
+  for (let i = 0; i < R.length; i += 6) G.push(['', R.slice(i, i + 6)]);
+  const ln = '<span class="ln"></span>', row = x => { const o = _penPed(x), n = _penNid(x).split('-'), dob = x.c.dob || (x.kind !== 'calf' && (getMasterCow(x.c.id) || {}).dob) || '', sx = x.kind !== 'calf' ? '' : x.c.sex === '雄' ? (x.c.castrated ? '去勢' : '雄') : x.c.sex === '雌' ? '雌' : '', t = _penNm(x);
+    return `<tr><td class="n">${n[0] ? `<b>${n[0]}</b>-${n[1]}` : '<b>—</b>'}${t !== '耳標なし' ? `<small>${E(t)}</small>` : ''}</td><td class="f">${o.f || ln}</td><td class="d">${o.d || ln}${o.et ? `<small>${o.et}</small>` : ''}</td><td class="g">${o.g}</td><td class="x">${E(_penBreed(x))} ${sx}<small>${dob ? fmtDate(dob) + '生' : ''}</small></td></tr>`; };
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>${E(b)} 牛の一覧</title><style>@page{size:A4 portrait;margin:9mm;}*{box-sizing:border-box;}body{margin:0;color:#000;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif;}
+    .bx{break-inside:avoid;page-break-inside:avoid;padding:2mm 0 4mm;border-bottom:1px dashed #888;}h2{font-size:20pt;margin:0 0 1mm;display:flex;justify-content:space-between;align-items:baseline;}h2 small{font-size:10pt;font-weight:400;}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{border:1px solid #000;padding:.5mm 2mm;text-align:left;vertical-align:middle;overflow-wrap:anywhere;}table th{font-size:11pt!important;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact;}td{height:16.5mm;}
+    .n{width:21%;font-size:13pt;line-height:1.02;white-space:nowrap;}.n b{font-size:25pt;}.f{width:22%;font-size:20pt;font-weight:700;line-height:1.15;}.d{width:27%;font-size:17pt;font-weight:700;line-height:1.15;}.g{width:14%;font-size:13pt;}.x{width:16%;font-size:11pt;}small{display:block;font-size:10pt;font-weight:400;line-height:1.1;}.ln{display:block;border-bottom:1px solid #000;height:7mm;}</style></head><body>
+    ${G.map(([p, L]) => `<div class="bx"><h2><span>${E(b)}${p ? '　' + p : _penN(b) ? '　<small>マスはまだ決まっていない牛</small>' : ''}</span><small>${L.length}頭　${fmtDate(today())} 現在</small></h2><table><tr><th class="n">番号</th><th class="f">父（種）</th><th class="d">母</th><th class="g">母の父</th><th class="x">品種・生まれ</th></tr>${L.map(row).join('')}</table></div>`).join('') || '<p>牛はいません</p>'}</body></html>`;
+}
+function penPrint(b) {
+  if (!_penAll().some(x => x.b === b)) { appAlert(`${b} に牛はいません`); return; } const html = _penPrintHTML(b);
+  if (/^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent)) { const w = window.open('', '_blank'); if (!w) { appAlert('印刷の画面を開けませんでした。ポップアップを許可してください。'); return; } w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 700); return; }
+  document.getElementById('pen-print')?.remove(); const f = document.createElement('iframe'); f.id = 'pen-print'; f.style.cssText = 'position:fixed;left:-10000px;top:0;width:1000px;height:900px;border:0;opacity:0;'; document.body.appendChild(f);
+  const d = f.contentWindow.document; d.open(); d.write(html); d.close(); setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { appAlert('印刷できませんでした'); } }, 400);
+}
+function _penWho(x) { const E = _stEsc, mo = _penMo(x), nm = x.kind === 'calf' ? x.c.name : (cowDisplayName(x.c.id) || x.c.name), sx = x.kind !== 'calf' ? '' : x.c.sex === '雄' ? (x.c.castrated ? '去勢' : '雄') : x.c.sex === '雌' ? '雌' : ''; return `<span class="i"><b>${E(_penNm(x))}</b>${nm && nm !== _penNm(x) ? ' ' + E(nm) : ''}<small>${[_penNid(x), _penBreed(x), sx, mo != null ? mo + 'か月' : ''].filter(Boolean).map(E).join('・')}</small>${_penPar(x)}</span>`; }
+// 開いたときの場所を覚えておき、決めるときに変わっていたら（ほかの端末で動かしたら）止める
+function _penSnap() { _pn.at = new Map(_penAll().map(x => [x.k, x.b + '|' + x.p])); }
+function _penStale(keys) { const N = new Map(_penAll().map(x => [x.k, x.b + '|' + x.p])); return keys.some(k => N.get(k) !== _pn.at.get(k)); }
+function penPick(p) { const S = _penAll().filter(x => x.b === _pn.b && x.p === p); if (!S.length) { Object.assign(_pn, { v: 'set', sel: new Set(), to: p, q: '' }); if (_penNone(_pn.b, _penAll()).length) return _penDraw(); _pn.v = 'grid'; appAlert(`${_pn.b} の ${p} は空いています。\n\n入れる群のマスを押すか、その群の1頭を上で探してください。`); return; } penFrom(S[0].k); }
+function penFrom(k) {
+  const A = _penAll(), x = A.find(z => z.k === k); if (!x) { appAlert('この牛は、もう出荷・移動されています'); return _penDraw(); }
+  if (x.kind === 'ret' && !x.p) { const b = _penBarns().find(b => /肥育/.test(b)); Object.assign(_pn, { b: b || _pn.b, v: 'set', sel: new Set([k]), to: null, q: '' }); return _penDraw(); }
+  if (_penN(x.b) && !x.p) { Object.assign(_pn, { b: x.b, v: 'set', sel: new Set([k]), to: null, q: '' }); return _penDraw(); }
+  Object.assign(_pn, { b: x.b, v: 'mv', from: { b: x.b, p: x.p }, sel: new Set(x.p ? A.filter(z => z.b === x.b && z.p === x.p).map(z => z.k) : [k]), sc: {}, to: null, tb: '' }); _penSnap(); _penDraw();
+}
+function _penEmpty(b, A) { return [..._PEN_ABC.slice(0, _penN(b))].filter(p => !A.some(x => x.b === b && x.p === p)); }
+// はじめに出す行き先の牛舎：同じ肥育舎の中 → 褐毛は育成②・肥育①、黒毛は肥育②が空いていれば肥育②
+function _penGuess(from, S, A) {
+  const B = _penBarns(), has = b => b && _penEmpty(b, A).length > 0, fat = B.filter(b => /肥育/.test(b)), g = B.find(b => /育成/.test(b)), f1 = fat[0], f2 = fat[1];
+  if (/肥育/.test(from.b)) return from.b; const bl = S.length > 0 && S.every(x => _penBreed(x) === '黒毛');
+  if (bl && has(f2)) return f2; return from.p ? f1 || from.b : g || f1 || B[0];
+}
+function _penMv(keep) {
+  const E = _stEsc, P = _pn, A = _penAll(), f = P.from, all = A.filter(x => x.b === f.b && x.p === f.p).sort((a, z) => (_penMo(z) || 0) - (_penMo(a) || 0)), S = all.filter(x => P.sel.has(x.k));
+  if (!f.p) { const br = S.length ? _penBreed(S[0]) : ''; if (br) all.sort((a, z) => (_penBreed(z) === br) - (_penBreed(a) === br)); }
+  const tb = P.tb || _penGuess(f, S, A), em = _penEmpty(tb, A), full = [..._PEN_ABC.slice(0, _penN(tb))].filter(p => !em.includes(p) && !(tb === f.b && p === f.p));
+  const sc = tb !== f.b && SCORE_STAGES.includes(tb), needSc = sc ? S.filter(x => x.kind === 'calf' && !P.sc[x.k]) : [], to = P.to && P.to.b === tb ? P.to.p : '';
+  const pen = (p, n) => `<button type="button" class="pn-p${to === p ? ' on' : ''}${n ? '' : ' e'}" data-p="${p}" onclick="_pn.to={b:'${E(tb)}',p:this.dataset.p};_penDraw(1)"><b>${p}</b><small>${n ? n + '頭' : '空き'}</small></button>`;
+  const btn = !S.length ? '動かす牛を選んでください' : !to ? '移す先のマスを押してください' : needSc.length ? `体格を入れてください（のこり${needSc.length}頭）` : `${S.length}頭を ${tb === f.b ? '' : E(tb) + ' の '}${to} へ移す`;
+  _penShow(`${E(f.b)}${f.p ? ' ' + f.p : ''}`, true, `${f.p ? '' : _penTabHTML(A)}<div class="pn-s">${f.p ? `このマスの牛 ${all.length}頭　残す牛は ✓ を外します` : `動かす牛を選んでください（${S.length}頭）`}</div>
+    <div class="pn-l">${all.map(x => { const on = P.sel.has(x.k); return `<div class="pn-r${on ? ' on' : ''}" data-k="${E(x.k)}" onclick="_penTog(this.dataset.k)"><span class="k">${on ? '✓' : ''}</span>${_penWho(x)}${sc && on && x.kind === 'calf' ? `<span class="z" onclick="event.stopPropagation()"><small>体格</small>${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${P.sc[x.k] === n ? 'on' : ''}" data-k="${E(x.k)}" onclick="_pn.sc[this.dataset.k]=${n};_penDraw(1)">${n}</button>`).join('')}</span>` : ''}</div>`; }).join('') || '<div class="pn-n">牛はいません</div>'}</div>
+    <div class="pn-t">移す先</div><div class="pn-tabs">${_penBarns().map(b => `<button type="button" class="${tb === b ? 'on' : ''}" data-b="${E(b)}" onclick="_pn.tb=this.dataset.b;_pn.to=null;_penDraw(1)">${E(b)}<small>空き ${_penEmpty(b, A).length}</small></button>`).join('')}</div>
+    ${em.length ? `<div class="pn-ps">${em.filter(p => !(tb === f.b && p === f.p)).map(p => pen(p, 0)).join('')}</div>` : '<div class="pn-n">空いているマスはありません</div>'}
+    ${full.length ? `<div class="pn-s">牛がいるマス（一緒にするとき）</div><div class="pn-ps">${full.map(p => pen(p, A.filter(x => x.b === tb && x.p === p).length)).join('')}</div>` : ''}
+    <div class="pn-t">移動した日</div><input type="date" value="${P.date}" max="${today()}" onchange="_pn.date=this.value||today()">${f.p ? '' : `<div style="height:8px;"></div><button type="button" class="pn-u" data-b="${E(f.b)}" onclick="penPrint(this.dataset.b)">🖨 ${E(f.b)}に貼る一覧を印刷<small>番号・父・母</small></button>`}`,
+    `<button type="button" class="pn-go" ${S.length && to && !needSc.length ? '' : 'disabled'} onclick="penGo()">${btn}</button>`, keep);
+}
+function _penTog(k) { _pn.sel.has(k) ? _pn.sel.delete(k) : _pn.sel.add(k); _penDraw(1); }
+// 日付のたしかめ：先の日付・その牛のいちばん新しい移動より前の日付では書かない（前の場所に戻ったように見えるため）
+function _penDateNg(X, d) {
+  if (!d || d > today()) return '移動した日が、今日より先になっています。'; const L = X.map(x => { const m = _penLastMove(x.kind, x.c), e = _penLast(x.c); return [x, [m && m.date, e && e.p && !e.init && e.d].filter(Boolean).sort().pop() || '']; }).filter(z => z[1] > d);
+  return L.length ? `${_penNm(L[0][0])}${L.length > 1 ? ' ほか' + (L.length - 1) + '頭' : ''} は、${fmtDate(L.map(z => z[1]).sort().pop())} に移動した記録があります。それより前の日付では動かせません。` : '';
+}
+function _penWrite(X, b, p, d, g, sc, init) {   // X＝今の牛（_penAll の行）
+  X.forEach(x => { const c = x.c;
+    if (x.kind !== 'ret' && x.b !== b) { const e = { date: d, to: b, memo: `マスの移動（${x.p ? x.b + ' ' + x.p + ' → ' : ''}${p}）`, pg: g };
+      if (x.kind === 'cow') { c.events = c.events || []; c.events.push(Object.assign({ type: 'move' }, e)); }
+      else { if (sc && sc[x.k]) e.score = sc[x.k]; c.moves = c.moves || []; c.moves.push(e); if (weanBarn(b) && ['active', 'kept'].includes(c.status || 'active')) { if (c.status === 'kept') c.isBreedingCandidate = true; c.status = 'moved'; } } }
+    const o = _penLast(c); c.pens = (Array.isArray(c.pens) ? c.pens : []).concat(Object.assign({ d, b, p, at: Math.max(Date.now(), ((o && o.at) || 0) + 1), g }, init ? { init: 1 } : {})); });
+}
+function _penG() { return 'pg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+function _penSaved() { save(); try { renderAll(); } catch (e) {} }
+async function penGo() {
+  const P = _pn; if (!P || P.busy || !P.to || !P.sel.size) return; const keys = [...P.sel], { b, p } = P.to, f = P.from, get = () => { const A = _penAll(); return { A, X: A.filter(x => keys.includes(x.k)) }; };
+  P.busy = true;
+  try {
+    let { A, X } = get(); const stale = () => { appAlert('ほかの端末で、この牛が動きました。今の場所を出し直したので、もう一度えらんでください。'); penBack(); };
+    if (X.length !== keys.length || _penStale(keys)) return stale();
+    const ng = _penDateNg(X, P.date); if (ng) { appAlert(ng); return; }
+    if (b !== f.b && X.some(x => x.kind === 'cow' && _momKids(x.c).length)) { appAlert('子牛と一緒にいる親牛がいます。この牛は牛群リストから移してください。'); return; }
+    const Y = A.filter(x => x.b === b && x.p === p), mix = _penMix(X.concat(Y)), T = [];
+    if (Y.length) T.push(`${b} の ${p} には、もう ${Y.length}頭（${_penMix(Y).map(m => m[0]).join('・')}）います。`); if (mix.length > 1) T.push(`${mix.map(m => m[0] + ' ' + m[1] + '頭').join('、')} が同じマスになります。`);
+    if (T.length) { if (!await appConfirm(T.join('\n') + '\n\n一緒にしますか？', { ok: '一緒にする' })) return; if (_pn !== P) return; ({ A, X } = get()); if (X.length !== keys.length || _penStale(keys)) return stale(); }
+    _penWrite(X, b, p, P.date, _penG(), P.sc); _penSaved(); try { showToast(`${X.length}頭を ${b} の ${p} へ移しました`); } catch (e) {}
+    Object.assign(P, { b: f.p ? f.b : b, v: 'grid', sel: new Set(), sc: {}, to: null, q: '' }); _penDraw();
+  } finally { P.busy = false; }
+}
+// 1マスずつ進める。i＝空いているマス。すぐ手前に牛がいる空きのうち、いちばん出口に近いもの。off＝動かさないマス（飛ばして詰める）
+function _penPlan(b, A, off) {
+  const n = _penN(b), at = p => A.filter(x => x.b === b && x.p === p), ps = [..._PEN_ABC.slice(0, n)], occ = ps.map(p => at(p)); let i = -1;
+  for (let j = n - 1; j > 0; j--) if (!occ[j].length && occ[j - 1].length) { i = j; break; } if (i < 0) return null;
+  if (!off) { off = new Set(); for (let j = i - 1; j >= 0 && occ[j].length; j--) if (occ[j].every(x => x.kind === 'ret')) off.add(ps[j]); }
+  const rows = []; let to = i; for (let j = i - 1; j >= 0 && occ[j].length; j--) { const fx = off.has(ps[j]); rows.push({ p: ps[j], to: fx ? '' : ps[to], L: occ[j] }); if (!fx) to = j; }
+  return { i: ps[i], rows, off };
+}
+function _penAdv(keep) {
+  const E = _stEsc, P = _pn, A = _penAll(), pl = _penPlan(P.b, A, P.off); if (!pl) { P.v = 'grid'; return _penDraw(); } P.off = pl.off; if (!keep) _penSnap();
+  const n = pl.rows.filter(r => r.to).reduce((s, r) => s + r.L.length, 0);
+  _penShow(`${E(P.b)}　1マスずつ進める`, true, `<div class="pn-s">動かさなかったマスは ✓ を外してください。外したマスは飛ばして詰めます。</div><div class="pn-l">${pl.rows.map(r => `<div class="pn-r${r.to ? ' on' : ''}" data-p="${r.p}" onclick="_pn.off.has(this.dataset.p)?_pn.off.delete(this.dataset.p):_pn.off.add(this.dataset.p);_penDraw(1)"><span class="k">${r.to ? '✓' : ''}</span><span class="i"><b>${r.to ? `${r.p} → ${r.to}` : `${r.p}　そのまま`}</b><small>${_penMix(r.L).map(([k, v]) => `${E(k)} ${v}頭`).join('・')}</small></span></div>`).join('')}</div>
+    <div class="pn-t">移動した日</div><input type="date" value="${P.date}" max="${today()}" onchange="_pn.date=this.value||today()">`, `<button type="button" class="pn-go" ${n ? '' : 'disabled'} onclick="penAdvGo()">${n ? n + '頭をまとめて移す' : '動かすマスを選んでください'}</button>`, keep);
+}
+function penAdvGo() {
+  const P = _pn; if (!P) return; const A = _penAll(), pl = _penPlan(P.b, A, P.off); const X = pl ? pl.rows.flatMap(r => r.L) : [];
+  const here = [...P.at].filter(([, v]) => v.startsWith(P.b + '|') && !v.endsWith('|')).map(z => z[0]);
+  if (!pl || _penStale([...new Set(X.map(x => x.k).concat(here))])) { appAlert('ほかの端末で牛が動きました。今の場所を出し直したので、もう一度確かめてください。'); return penBack(); }
+  const mv = pl.rows.filter(r => r.to), ng = _penDateNg(mv.flatMap(r => r.L), P.date); if (ng) { appAlert(ng); return; } if (!mv.length) return;
+  const g = _penG(); mv.forEach(r => _penWrite(r.L, P.b, r.to, P.date, g)); const n = mv.reduce((s, r) => s + r.L.length, 0); _penSaved(); try { showToast(`${n}頭を1マスずつ進めました`); } catch (e) {} penBack();
+}
+// まだマスに入っていない牛を入れる（最初の1回と、あとから牛舎に入った牛）
+function _penSet(keep) {
+  const E = _stEsc, P = _pn, A = _penAll(), b = P.b; if (!_penNone(b, A).length) { P.v = 'grid'; return _penDraw(); } if (!keep) _penSnap();
+  const n = [..._PEN_ABC.slice(0, _penN(b))].map(p => [p, A.filter(x => x.b === b && x.p === p).length]);
+  _penShow(`${E(b)}　マスに入れる`, true, `<div class="pn-t">どのマスですか？</div><div class="pn-ps">${n.map(([p, c]) => `<button type="button" class="pn-p${P.to === p ? ' on' : ''}${c ? '' : ' e'}" data-p="${p}" onclick="_pn.to=this.dataset.p;_penDraw(1)"><b>${p}</b><small>${c ? c + '頭' : '空き'}</small></button>`).join('')}</div>
+    <div class="pn-t">そのマスにいる牛</div><input type="search" id="pn-sq" autocomplete="off" placeholder="🔍 耳標・名前・番号の4けた" value="${E(P.q)}" oninput="_pn.q=this.value;_penSetL()"><div id="pn-sl" class="pn-l"></div>`, `<button type="button" class="pn-go" id="pn-sg" onclick="penSetGo()"></button>`, keep); _penSetL();
+}
+function _penSetL() {
+  const P = _pn, box = document.getElementById('pn-sl'), go = document.getElementById('pn-sg'); if (!box || !P) return; const E = _stEsc, q = String(P.q || '').trim(), N = _penNone(P.b, _penAll()).sort((a, z) => (a.kind === 'ret') - (z.kind === 'ret') || (_penMo(z) || 0) - (_penMo(a) || 0));
+  const m = x => !q || cowQueryMatch(q, { id: _penNm(x), name: x.kind === 'calf' ? x.c.name : (cowDisplayName(x.c.id) || x.c.name), nationalId: _penNat(x) }), V = N.filter(x => P.sel.has(x.k)).concat(N.filter(x => !P.sel.has(x.k) && m(x)));
+  box.innerHTML = V.map(x => { const on = P.sel.has(x.k); return `<div class="pn-r${on ? ' on' : ''}" data-k="${E(x.k)}" onclick="_pn.sel.has(this.dataset.k)?_pn.sel.delete(this.dataset.k):_pn.sel.add(this.dataset.k);if(_pn.q){_pn.q='';const e=document.getElementById('pn-sq');e.value='';e.focus();}_penSetL()"><span class="k">${on ? '✓' : ''}</span>${_penWho(x)}</div>`; }).join('') || '<div class="pn-n">見つかりません</div>';
+  const n = N.filter(x => P.sel.has(x.k)).length; go.disabled = !(n && P.to); go.textContent = !P.to ? 'マスを選んでください' : !n ? '牛を選んでください' : `${n}頭を ${P.to} に入れる`;
+}
+async function penSetGo() {
+  const P = _pn; if (!P || P.busy || !P.to || !P.sel.size) return; P.busy = true;
+  try {
+    const p = P.to, get = () => { const A = _penAll(); return [A, _penNone(P.b, A).filter(x => P.sel.has(x.k))]; }; let [A, X] = get(); if (!X.length) return _penDraw();
+    const Y = A.filter(x => x.b === P.b && x.p === p), mix = _penMix(X.concat(Y));
+    if (mix.length > 1) { if (!await appConfirm(`${mix.map(m => m[0] + ' ' + m[1] + '頭').join('、')} が同じマス（${p}）になります。\n\nこのまま入れますか？`, { ok: '入れる' })) return; if (_pn !== P) return; [A, X] = get(); if (!X.length) return _penDraw(); }
+    _penWrite(X, P.b, p, today(), _penG(), null, true); _penSaved(); try { showToast(`${X.length}頭を ${p} に入れました`); } catch (e) {}
+    Object.assign(P, { sel: new Set(), to: null, q: '' }); _penDraw();
+  } finally { P.busy = false; }
+}
+// 直前の1回分（どの端末で動かしたものでも）。取り消すと、その回に書いた分だけを外して前のマスに戻る
+function _penBatch(A) {
+  let g = null, at = 0; A.forEach(x => { const e = _penLast(x.c); if (e && e.g && (e.at || 0) > at) { at = e.at; g = e.g; } }); if (!g || Date.now() - at > 7 * 86400000) return null;
+  const X = A.filter(x => { const e = _penLast(x.c); return e && e.g === g && x.p; }); if (!X.length) return null;
+  const pv = x => { const e = (x.c.pens || []).filter(z => z && z.g !== g).sort((a, z) => (a.at || 0) - (z.at || 0)).pop(); return e ? e.p : ''; }, S = [...new Set(X.map(x => (pv(x) ? pv(x) + ' → ' : '') + x.p))];
+  return { g, X, txt: `${fmtDate(_penLast(X[0].c).d)}　${X[0].b} ${S.slice(0, 2).join('、')}${S.length > 2 ? ' ほか' : ''}（${X.length}頭）` };
+}
+async function penUndo() {
+  const L = _penBatch(_penAll()); if (!L) return _penDraw(); if (!await appConfirm(`${L.txt}\n\nこの1回分を取り消して、前のマスに戻しますか？`, { ok: '取り消す' })) return;
+  const N = _penBatch(_penAll()); if (!N || N.g !== L.g) { appAlert('ほかの端末で、そのあとに牛が動きました。もう一度確かめてください。'); return _penDraw(); }
+  N.X.forEach(x => { const c = x.c; c.pens = c.pens.filter(e => !(e && e.g === L.g)); if (x.kind === 'cow') c.events = (c.events || []).filter(e => !(e && e.type === 'move' && e.pg === L.g)); else if (x.kind === 'calf') c.moves = (c.moves || []).filter(e => !(e && e.pg === L.g)); });
+  _penSaved(); try { showToast('取り消しました'); } catch (e) {} _penDraw();
 }
 
 // ===== 📥 ファームノートのCSVから取り込む（牛の一覧・状態・牛群・子牛・分娩の履歴・廃用・肥育成績） =====
@@ -20489,7 +20758,7 @@ function _histOnSave() {
     cur.forEach((j, id) => {
       const o = old.get(id);
       if (o === j) return;
-      const strip = s => { try { const v = JSON.parse(s); delete v._mt; return JSON.stringify(v); } catch (e) { return s; } };
+      const strip = s => { try { const v = JSON.parse(s); delete v._mt; delete v.pens; return JSON.stringify(v); } catch (e) { return s; } };   // ★ 版0582：マスの移動は牛ごとに残るので、変更履歴を埋めない
       if (o !== undefined && strip(o) === strip(j)) return;   // 時刻の印だけの違いは記録しない
       add.push({ id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: now, dev, k, rid: id, op: o === undefined ? 'add' : 'edit', before: o === undefined ? null : JSON.parse(o), after: JSON.parse(j) });
     });
@@ -47351,7 +47620,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120581';
+const APP_BUILD = '2026120582';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
