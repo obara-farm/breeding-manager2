@@ -554,6 +554,8 @@ body:not(.is-home) #undo-toast{bottom:calc(76px + env(safe-area-inset-bottom));}
 #pen-sheet .pn-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px;margin:0 0 10px;}
 #pen-sheet .pn-p{background:#1a1f2e;border:1.5px solid #2a3050;border-radius:10px;padding:7px 2px;line-height:1.25;}
 #pen-sheet .pn-p b{display:block;font-size:18px;}#pen-sheet .pn-p small{font-size:12px;color:#a7b2c6;}
+#pen-sheet .pn-o{display:block;width:100%;text-align:left;background:#1a1f2e;border:1.5px solid #2a3050;border-radius:10px;padding:11px 12px;margin:0 0 8px;line-height:1.5;}#pen-sheet .pn-o b{display:block;font-size:15px;}#pen-sheet .pn-o small{font-size:13px;color:#a7b2c6;overflow-wrap:anywhere;}#pen-sheet .pn-o.on{border-color:#22c55e;background:rgba(34,197,94,.14);}#pen-sheet .pn-o.on b{color:#4ade80;}
+#pen-sheet .pn-l1{background:none;border:0;color:#4ade80;font-size:13px;padding:8px 0;}
 #pen-sheet .pn-p.e{border-style:dashed;border-color:#4ade80;}
 #pen-sheet .pn-p.on{background:#22c55e;border-style:solid;border-color:#22c55e;color:#04120a;}#pen-sheet .pn-p.on small{color:#04120a;}
 #pen-sheet .pn-go{width:100%;min-height:54px;border-radius:12px;border:none;background:#22c55e;color:#04120a;font-size:16px;font-weight:900;padding:8px;}
@@ -5374,7 +5376,7 @@ function _progAskOn(t) { if (!t || t.done || !_PG_ASK.test(t.action || '')) retu
    ・あとで見たいときは 📖 使い方 の上に、これまでの分が全部ある */
 const FARM_NEWS = [
   { b: '2026120584', d: '2026/12/31', x: [
-    ['牛舎の中をマスに分けられます', 'ホームの牛群リスト → 牛舎を編集', '「マスに分ける」に ✓ を付けて、牛舎ごとの数を入れます。1頭さがすだけで、同じマスの牛をまとめて動かせます。入れまちがいを直すときは、ストーリーに残さないようにもできます。使わないときは、そのままで変わりません。'],
+    ['牛舎の中をマスに分けられます', 'ホームの牛群リスト → 牛舎を編集', '「マスに分ける」に ✓ を付けて、牛舎ごとの数を入れます。1頭さがすだけで、同じマスの牛をまとめて動かせます。牛がいるマスへ入れるときは、いた牛を1マスずつずらせます。使わないときは、そのままで変わりません。'],
     ['牛舎に貼る一覧を印刷できます', '牛群リスト → マスを見る・マスごと動かす', '番号・父・母を、マスごとに大きな字で印刷します。'] ] },
   { b: '2026120570', d: '2026/12/30', x: [
     ['何頭もまとめてプログラムを始められます', '＋記録 → 牛 → 種付け・移植 → プログラムをえらぶ', '下に出る「一緒に始める牛」に ✓ を付けると、同じ日に始める牛を1回で登録できます。'],
@@ -19512,6 +19514,16 @@ async function saveBarnEditor() {
   const rn = Object.entries(ren).filter(([a]) => !mset.has(a));
   appAlert('牛舎を保存しました' + (merged.length ? `（まとめた牛舎：${merged.map(([a, b]) => a + ' → ' + b).join('、')}）` : '') + (rn.length ? `（名前を変えた牛舎：${rn.map(([a, b]) => a + ' → ' + b).join('、')}）` : ''));
 }
+// ★ 版0587：牛群リストで選んだ牛も、行き先がマスのある牛舎なら、そのままマスまで選べる（子牛と一緒の親牛がいるときは今までどおり牛舎だけ）
+function _barnMvGo(to) {
+  const kid = [..._barnSel].some(k => { const c = k.startsWith('cow:') && cows.find(x => x.id === k.slice(4)); return c && _momKids(c).length; }), b = (t, f, m) => `<button class="btn ${m ? 'btn-primary' : ''}" style="flex:1 1 130px;font-size:13px;padding:8px;${m ? '' : 'background:var(--bg3);border:1px solid var(--border);color:var(--text);'}" onclick="${f}()">${t}</button>`;
+  return _penN(to) && !kid ? b('どのマスか選ぶ ›', 'barnMvPen', 1) + b('マスは決めずに移す', 'barnBulkMove', 0) : b('移動を記録する', 'barnBulkMove', 1);
+}
+function _barnMvBtn() { const g = document.getElementById('barn-mv-go'); if (g) g.innerHTML = _barnMvGo((document.getElementById('barn-mv-to') || {}).value || ''); }
+function barnMvPen() {
+  const v = id => (document.getElementById(id) || {}).value || '', to = v('barn-mv-to'), date = v('barn-mv-date') || today(), st = (document.getElementById('barn-mv-story') || { checked: true }).checked, A = new Set(_penAll().map(x => x.k)), L = [..._barnSel].filter(k => A.has(k)); if (!_penN(to) || !L.length) return;
+  _pn = { b: to, v: 'mv', q: '', from: { b: '', p: '', list: L }, sel: new Set(L), sc: {}, date, to: null, tb: to, mode: '', off: new Set(), off2: null }; _penSnap(); _penDraw(); _pn.ns = !st; _penDraw(1);
+}
 /* ★ 版0585（2026/12/31 本人の依頼）：マスのある牛舎は「マスA（3頭）」の見出しだけを並べ、押すと中の牛が出る。A・B・C が月齢の順にとびとびに並んでいて見づらかった。マスに誰も入っていない牛舎は今までの並びのまま */
 window._barnPen = window._barnPen || new Set();
 function _barnPenTog(k) { _barnPen.has(k) ? _barnPen.delete(k) : _barnPen.add(k); renderBarnBoard(); }
@@ -19549,13 +19561,13 @@ function renderBarnBoard() {
     ${_barnSel.size ? `<div style="position:sticky;top:0;z-index:5;padding:10px 12px;background:#0b2a12;border-bottom:1px solid var(--accent2);">
       <div style="font-size:13px;font-weight:800;margin-bottom:6px;">✅ ${_barnSel.size}頭を選んでいます → 移動先</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <select id="barn-mv-to" style="flex:1;min-width:120px;margin:0;"><option value="">牛舎を選ぶ</option>${[...getBarns(), '出荷'].map(b => `<option value="${E(b)}">${E(b)}</option>`).join('')}</select>
+        <select id="barn-mv-to" onchange="_barnMvBtn()" style="flex:1;min-width:120px;margin:0;"><option value="">牛舎を選ぶ</option>${[...getBarns(), '出荷'].map(b => `<option value="${E(b)}">${E(b)}</option>`).join('')}</select>
         <input type="date" id="barn-mv-date" value="${td}" style="width:140px;margin:0;">
       </div>
       ${_kidPickHTML([..._barnSel].filter(k => k.startsWith('cow:')).map(k => cows.find(x => x.id === k.slice(4))).filter(Boolean), '_barnStay', _barnSel)}
       ${(() => { const allNone = [..._barnSel].every(k => { const kind = k.slice(0, k.indexOf(':')), id = k.slice(k.indexOf(':') + 1); const c = kind === 'cow' ? cows.find(x => x.id === id) : calves.find(x => x.id === id); return c && !(kind === 'cow' ? cowLocation(c) : calfLocation(c)); });
         return `<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin-top:8px;font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text);"><input type="checkbox" id="barn-mv-story" ${allNone ? '' : 'checked'} style="width:18px;height:18px;flex:none;margin:0;"><span>ストーリーに「移動」として残す<br><span style="color:var(--muted);font-size:11px;">外す＝今いる牛舎を設定するだけ（最初の所在の登録など）</span></span></label>`; })()}
-      <div style="display:flex;gap:6px;margin-top:8px;"><button class="btn btn-primary" style="flex:1;font-size:13px;padding:8px;" onclick="barnBulkMove()">移動を記録する</button><button class="btn" style="font-size:12px;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);color:var(--muted);" onclick="_barnSel.clear();window._barnStay=new Set();renderBarnBoard()">選ぶのをやめる</button></div>
+      <div style="display:flex;gap:6px;margin-top:8px;"><span id="barn-mv-go" style="flex:1;display:flex;flex-wrap:wrap;gap:6px;">${_barnMvGo('')}</span><button class="btn" style="font-size:12px;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);color:var(--muted);" onclick="_barnSel.clear();window._barnStay=new Set();renderBarnBoard()">選ぶのをやめる</button></div>
     </div>` : `<div style="padding:6px 12px;font-size:11px;color:var(--muted);">牛舎を開いて□にチェック → まとめて別の牛舎へ移せます</div>`}
     ${names.map(b => { const l = m[b] || [], open = _barnOpen === b;
       return `<div onclick="_barnOpen=${open ? 'null' : `'${E(b)}'`};renderBarnBoard();" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-top:1px solid var(--border);cursor:pointer;${open ? 'background:rgba(96,165,250,.08);' : ''}">
@@ -19611,9 +19623,10 @@ function _penShow(title, back, body, foot, keep) {
   w.innerHTML = `<div class="pn-h"><button type="button" onclick="${back ? 'penBack()' : 'penClose()'}">${back ? '‹ もどる' : '✕ 閉じる'}</button><b>${title}</b></div><div class="pn-b"><div class="pn-w">${body}</div></div>${foot ? `<div class="pn-f"><div class="pn-w">${foot}</div></div>` : ''}`;
   w.querySelector('.pn-b').scrollTop = top;
 }
-function penBack() { if (!_pn) return; const P = _pn; if (!_penN(P.b)) P.b = _penBarns()[0]; Object.assign(P, { v: 'grid', sel: new Set(), sc: {}, to: null, off: new Set(), q: '' }); _penDraw(); }
+function penBack() { if (!_pn) return; const P = _pn; if (P.v === 'mv' && P.from && P.from.list) return penClose();   // 牛群リストから来たときは、そこへ戻る（選んだ ✓ はそのまま）
+  if (!_penN(P.b)) P.b = _penBarns()[0]; Object.assign(P, { v: 'grid', sel: new Set(), sc: {}, to: null, mode: '', off2: null, off: new Set(), q: '' }); _penDraw(); }
 function _penDraw(keep) { if (!_pn) return; ({ grid: _penGrid, mv: _penMv, set: _penSet, adv: _penAdv })[_pn.v](keep); }
-function _penBarnMv(b) { Object.assign(_pn, { b, v: 'mv', from: { b, p: '' }, sel: new Set(), sc: {}, to: null, tb: '' }); _penSnap(); _penDraw(); }
+function _penBarnMv(b) { Object.assign(_pn, { b, v: 'mv', from: { b, p: '' }, sel: new Set(), sc: {}, to: null, mode: '', off2: null, tb: '' }); _penSnap(); _penDraw(); }
 function penTab(b) { _pn.b = b; if (_penN(b)) { _pn.v = 'grid'; _penDraw(); } else _penBarnMv(b); }
 function _penTabHTML(A) { return `<div class="pn-tabs">${_penTabs().map(b => `<button type="button" class="${_pn.b === b ? 'on' : ''}" data-b="${_stEsc(b)}" onclick="penTab(this.dataset.b)">${_stEsc(b)}<small>${A.filter(x => x.b === b).length}頭</small></button>`).join('')}</div>`; }
 function _penNone(b, A) { return A.filter(x => (x.b === b && !x.p) || (x.kind === 'ret' && !x.p && /肥育/.test(b))); }
@@ -19626,6 +19639,7 @@ function _penGrid(keep) {
     ${_penTabHTML(A)}
     ${none.length ? `<button type="button" class="pn-none" onclick="_pn.v='set';_pn.sel=new Set();_pn.to=null;_pn.q='';_penDraw()">まだマスに入っていない牛 ${none.length}頭　入れる ›</button>` : ''}
     ${(() => { const m = A.filter(x => !x.b && x.kind !== 'ret').length; return m ? `<button type="button" class="pn-none" onclick="penTab('')">牛舎が決まっていない牛 ${m}頭　入れる ›</button>` : ''; })()}
+    <div class="pn-s">動かすときは、その牛がいるマスを押します</div>
     <div class="pn-g">${[..._PEN_ABC.slice(0, n)].map(cell).join('')}</div>
     ${adv ? `<button type="button" class="pn-2" onclick="_pn.v='adv';_pn.off=null;_penDraw()">空いた ${adv.i} へ、1マスずつ進める</button>` : ''}
     <button type="button" class="pn-u" data-b="${E(b)}" onclick="penPrint(this.dataset.b)">🖨 ${E(b)}に貼る一覧を印刷<small>番号・父・母をマスごとに</small></button>
@@ -19667,38 +19681,45 @@ function _penWho(x) { const E = _stEsc, mo = _penMo(x), nm = x.kind === 'calf' ?
 // 開いたときの場所を覚えておき、決めるときに変わっていたら（ほかの端末で動かしたら）止める
 function _penSnap() { _pn.at = new Map(_penAll().map(x => [x.k, x.b + '|' + x.p])); }
 function _penStale(keys) { const N = new Map(_penAll().map(x => [x.k, x.b + '|' + x.p])); return keys.some(k => N.get(k) !== _pn.at.get(k)); }
-function penPick(p) { const S = _penAll().filter(x => x.b === _pn.b && x.p === p); if (!S.length) { Object.assign(_pn, { v: 'set', sel: new Set(), to: p, q: '' }); if (_penNone(_pn.b, _penAll()).length) return _penDraw(); _pn.v = 'grid'; appAlert(`${_pn.b} の ${p} は空いています。\n\n入れる群のマスを押すか、その群の1頭を上で探してください。`); return; } penFrom(S[0].k); }
+function penPick(p) { const S = _penAll().filter(x => x.b === _pn.b && x.p === p); if (S.length) return penFrom(S[0].k); Object.assign(_pn, { v: 'set', sel: new Set(), to: p, q: '' }); _penDraw(); }
 function penFrom(k) {
   const A = _penAll(), x = A.find(z => z.k === k); if (!x) { appAlert('この牛は、もう出荷・移動されています'); return _penDraw(); }
   if (x.kind === 'ret' && !x.p) { const b = _penBarns().find(b => /肥育/.test(b)); Object.assign(_pn, { b: b || _pn.b, v: 'set', sel: new Set([k]), to: null, q: '' }); return _penDraw(); }
   if (_penN(x.b) && !x.p) { Object.assign(_pn, { b: x.b, v: 'set', sel: new Set([k]), to: null, q: '' }); return _penDraw(); }
-  const out = !x.p && !_penTabs().includes(x.b), was = _pn.b;   // ★ 版0585：牛舎が決まっていない牛・繁殖舎などにいる牛は、その1頭だけを出して、見ていた牛舎へ移せるようにする
-  if (out) { Object.assign(_pn, { v: 'mv', from: { b: x.b, p: '', only: k }, sel: new Set([k]), sc: {}, to: null, tb: _penN(was) ? was : '', q: '' }); _penSnap(); return _penDraw(); }
-  Object.assign(_pn, { b: x.b, v: 'mv', from: { b: x.b, p: x.p }, sel: new Set(x.p ? A.filter(z => z.b === x.b && z.p === x.p).map(z => z.k) : [k]), sc: {}, to: null, tb: '' }); _penSnap(); _penDraw();
+  const want = _pn.v === 'set' && _pn.to && !(x.b === _pn.b && x.p === _pn.to) ? { b: _pn.b, p: _pn.to } : null, out = !x.p && !_penTabs().includes(x.b), was = _pn.b;   // ★ 版0585：牛舎が決まっていない牛・繁殖舎などにいる牛は、その1頭だけを出して、見ていた牛舎へ移せるようにする
+  if (out) { Object.assign(_pn, { v: 'mv', from: { b: x.b, p: '', only: k }, sel: new Set([k]), sc: {}, to: want, mode: '', off2: null, tb: _penN(was) ? was : '', q: '' }); _penSnap(); return _penDraw(); }
+  Object.assign(_pn, { b: x.b, v: 'mv', from: { b: x.b, p: x.p }, sel: new Set(x.p ? A.filter(z => z.b === x.b && z.p === x.p).map(z => z.k) : [k]), sc: {}, to: want, mode: '', off2: null, tb: want ? want.b : '', q: '' }); _penSnap(); _penDraw();
 }
 function _penEmpty(b, A) { return [..._PEN_ABC.slice(0, _penN(b))].filter(p => !A.some(x => x.b === b && x.p === p)); }
-// はじめに出す行き先の牛舎：同じ肥育舎の中 → 褐毛は育成②・肥育①、黒毛は肥育②が空いていれば肥育②
-function _penGuess(from, S, A) {
-  const B = _penBarns(), has = b => b && _penEmpty(b, A).length > 0, fat = B.filter(b => /肥育/.test(b)), g = B.find(b => /育成/.test(b)), f1 = fat[0], f2 = fat[1];
-  if (/肥育/.test(from.b)) return from.b; const bl = S.length > 0 && S.every(x => _penBreed(x) === '黒毛');
-  if (bl && has(f2)) return f2; return from.p ? f1 || from.b : g || f1 || B[0];
+/* ★ 版0587（2026/12/31 本人の依頼）：違う牛舎のマスへ移すやり方が分かりにくかったので、①動かす牛 ②どの牛舎へ ③どのマスへ ④日 の順に並べた。行き先の牛舎は勝手に選んでおかない。
+   牛がいるマスを選んだときは「今いる牛を1マスずつ後ろへずらして空ける」か「一緒に入れる」を選ぶ。ずらす分も同じ1回（同じ g）で書くので、取り消しも1回で全部戻る */
+function _penPush(b, p, A, keys, off) {   // keys＝いま動かす牛（もといたマスは空いたことにする）
+  const ps = [..._PEN_ABC.slice(0, _penN(b))], at = q => A.filter(x => x.b === b && x.p === q && !keys.has(x.k)), i = ps.indexOf(p), rows = []; let from = p, L = at(p), ok = false;
+  if (!off) { off = new Set(); for (let j = i + 1; j < ps.length; j++) { const o = at(ps[j]); if (!o.length) break; if (o.every(x => x.kind === 'ret')) off.add(ps[j]); } }
+  for (let j = i + 1; j < ps.length; j++) { const o = at(ps[j]); if (o.length && off.has(ps[j])) { rows.push({ p: ps[j], to: '', L: o }); continue; } rows.push({ p: from, to: ps[j], L }); if (!o.length) { ok = true; break; } from = ps[j]; L = o; }
+  if (!ok) rows.push({ p: from, to: null, L }); rows.sort((a, z) => ps.indexOf(a.p) - ps.indexOf(z.p)); return { rows, ok, off };
 }
 function _penMv(keep) {
-  const E = _stEsc, P = _pn, A = _penAll(), f = P.from, all = A.filter(x => x.b === f.b && x.p === f.p && (!f.only || x.k === f.only)).sort((a, z) => (_penMo(z) || 0) - (_penMo(a) || 0)), S = all.filter(x => P.sel.has(x.k));
-  if (!f.p) { const br = S.length ? _penBreed(S[0]) : ''; if (br) all.sort((a, z) => (_penBreed(z) === br) - (_penBreed(a) === br)); }
-  const tb = P.tb || _penGuess(f, S, A), em = _penEmpty(tb, A), full = [..._PEN_ABC.slice(0, _penN(tb))].filter(p => !em.includes(p) && !(tb === f.b && p === f.p));
+  const E = _stEsc, P = _pn, A = _penAll(), f = P.from, all = A.filter(x => f.list ? f.list.includes(x.k) : x.b === f.b && x.p === f.p && (!f.only || x.k === f.only)).sort((a, z) => (_penMo(z) || 0) - (_penMo(a) || 0)), S = all.filter(x => P.sel.has(x.k));
+  if (!f.p && !f.list) { const br = S.length ? _penBreed(S[0]) : ''; if (br) all.sort((a, z) => (_penBreed(z) === br) - (_penBreed(a) === br)); }
   if (!keep) P.ns = false;   // ns＝ストーリーに残さない。開くたびに「残す」に戻す（外したまま次の本当の移動を書かないように）
-  const mvS = !!f.b && tb !== f.b && S.some(x => x.kind !== 'ret'), sc = !P.ns && f.b && tb !== f.b && SCORE_STAGES.includes(tb), needSc = sc ? S.filter(x => x.kind === 'calf' && !P.sc[x.k]) : [], to = P.to && P.to.b === tb ? P.to.p : '';
-  const pen = (p, n) => `<button type="button" class="pn-p${to === p ? ' on' : ''}${n ? '' : ' e'}" data-p="${p}" onclick="_pn.to={b:'${E(tb)}',p:this.dataset.p};_penDraw(1)"><b>${p}</b><small>${n ? n + '頭' : '空き'}</small></button>`;
-  const btn = !S.length ? '動かす牛を選んでください' : !to ? '移す先のマスを押してください' : needSc.length ? `体格を入れてください（のこり${needSc.length}頭）` : `${S.length}頭を ${tb === f.b ? '' : E(tb) + ' の '}${to} へ移す`;
-  _penShow(`${E(f.b || '牛群なしの牛')}${f.p ? ' ' + f.p : ''}`, true, `${f.p || f.only ? '' : _penTabHTML(A)}<div class="pn-s">${f.p ? `このマスの牛 ${all.length}頭　残す牛は ✓ を外します` : `動かす牛を選んでください（${S.length}頭）`}</div>
-    <div class="pn-l">${all.map(x => { const on = P.sel.has(x.k); return `<div class="pn-r${on ? ' on' : ''}" data-k="${E(x.k)}" onclick="_penTog(this.dataset.k)"><span class="k">${on ? '✓' : ''}</span>${_penWho(x)}${sc && on && x.kind === 'calf' ? `<span class="z" onclick="event.stopPropagation()"><small>体格</small>${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${P.sc[x.k] === n ? 'on' : ''}" data-k="${E(x.k)}" onclick="_pn.sc[this.dataset.k]=${n};_penDraw(1)">${n}</button>`).join('')}</span>` : ''}</div>`; }).join('') || '<div class="pn-n">牛はいません</div>'}</div>
-    <div class="pn-t">移す先</div><div class="pn-tabs">${_penBarns().map(b => `<button type="button" class="${tb === b ? 'on' : ''}" data-b="${E(b)}" onclick="_pn.tb=this.dataset.b;_pn.to=null;_penDraw(1)">${E(b)}<small>空き ${_penEmpty(b, A).length}</small></button>`).join('')}</div>
-    ${em.length ? `<div class="pn-ps">${em.filter(p => !(tb === f.b && p === f.p)).map(p => pen(p, 0)).join('')}</div>` : '<div class="pn-n">空いているマスはありません</div>'}
-    ${full.length ? `<div class="pn-s">牛がいるマス（一緒にするとき）</div><div class="pn-ps">${full.map(p => pen(p, A.filter(x => x.b === tb && x.p === p).length)).join('')}</div>` : ''}
-    <div class="pn-t">移動した日</div><input type="date" value="${P.date}" max="${today()}" onchange="_pn.date=this.value||today()">${mvS ? `<label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;margin:12px 0 4px;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);"><input type="checkbox" id="pn-story" ${P.ns ? '' : 'checked'} onchange="_pn.ns=!this.checked;_penDraw(1)" style="width:24px;height:24px;flex:none;margin:0;"><span>ストーリーに「移動」として残す<br><span style="color:var(--muted);font-size:13px;font-weight:400;">入れまちがいを直すだけのときは、✓ を外します</span></span></label>` : f.b && tb === f.b && S.length ? '<div class="pn-s">同じ牛舎の中でマスを変えても、ストーリーには残りません</div>' : ''}${f.p || f.only || !f.b ? '' : `<div style="height:8px;"></div><button type="button" class="pn-u" data-b="${E(f.b)}" onclick="penPrint(this.dataset.b)">🖨 ${E(f.b)}に貼る一覧を印刷<small>番号・父・母</small></button>`}`,
-    `<button type="button" class="pn-go" ${S.length && to && !needSc.length ? '' : 'disabled'} onclick="penGo()">${btn}</button>`, keep);
+  const tb = P.tb || '', W = S.filter(x => x.kind !== 'ret' && x.b && x.b !== tb), mvS = !!tb && W.length > 0, sc = mvS && !P.ns && SCORE_STAGES.includes(tb), isSc = x => sc && x.kind === 'calf' && W.includes(x), needSc = S.filter(x => isSc(x) && !P.sc[x.k]);
+  const to = tb && P.to && P.to.b === tb ? P.to.p : '', K = new Set(S.map(x => x.k)), at = p => A.filter(x => x.b === tb && x.p === p && !K.has(x.k)), Y = to ? at(to) : [], here = p => S.length > 0 && S.every(x => x.b === tb && x.p === p);
+  if (to && here(to)) { P.to = null; return _penMv(keep); }
+  const pl = Y.length ? _penPush(tb, to, A, K, P.off2) : null; if (pl) P.off2 = pl.off; const nY = pl ? pl.rows.filter(r => r.to).reduce((s, r) => s + r.L.length, 0) : 0;
+  const btn = !S.length ? '① 動かす牛を選んでください' : !tb ? '② 移す牛舎を選んでください' : !to ? '③ 移すマスを選んでください' : Y.length && !P.mode ? `${to} にいる牛をどうするか選んでください` : Y.length && P.mode === 'push' && !pl.ok ? 'ずらす先の空きマスがありません' : needSc.length ? `体格を入れてください（のこり${needSc.length}頭）` : `${S.length}頭を ${E(tb)} の ${to} へ移す${Y.length && P.mode === 'push' ? `<br><span style="font-size:13px;">いた牛 ${nY}頭もずらす</span>` : ''}`;
+  const go = S.length && to && (!Y.length || (P.mode === 'join' || (P.mode === 'push' && pl.ok))) && !needSc.length;
+  const opt = (m, t, u) => `<button type="button" class="pn-o${P.mode === m ? ' on' : ''}" onclick="_pn.mode='${m}';_penDraw(1)"><b>${t}</b><small>${u}</small></button>`;
+  _penShow(f.list ? '選んだ牛を移す' : `${E(f.b || '牛群なしの牛')}${f.p ? ' ' + f.p : ''}`, true, `${f.p || f.only || f.list ? '' : _penTabHTML(A)}<div class="pn-t" style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><span>① 動かす牛（${S.length}頭）</span>${all.length > 1 && (f.p || f.list) ? `<button type="button" class="pn-l1" onclick="_penAllTog()">${S.length ? '✓ を全部外す' : '全部に ✓'}</button>` : ''}</div>
+    <div class="pn-l">${all.map(x => { const on = P.sel.has(x.k); return `<div class="pn-r${on ? ' on' : ''}" data-k="${E(x.k)}" onclick="_penTog(this.dataset.k)"><span class="k">${on ? '✓' : ''}</span>${_penWho(x)}${isSc(x) ? `<span class="z" onclick="event.stopPropagation()"><small>体格</small>${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${P.sc[x.k] === n ? 'on' : ''}" data-k="${E(x.k)}" onclick="_pn.sc[this.dataset.k]=${n};_penDraw(1)">${n}</button>`).join('')}</span>` : ''}</div>`; }).join('') || '<div class="pn-n">牛はいません</div>'}</div>
+    <div class="pn-t">② どの牛舎へ移しますか？</div><div class="pn-tabs">${_penBarns().map(b => `<button type="button" class="${tb === b ? 'on' : ''}" data-b="${E(b)}" onclick="_pn.tb=this.dataset.b;_pn.to=null;_pn.mode='';_penDraw(1);_penNext('③')">${E(b)}<small>${S.length && S.every(x => x.b === b) ? '今いる牛舎' : '空き ' + _penEmpty(b, A).length}</small></button>`).join('')}</div>
+    ${tb ? `<div class="pn-t">③ ${E(tb)} のどのマスへ？</div><div class="pn-ps">${[..._PEN_ABC.slice(0, _penN(tb))].map(p => { const n = at(p).length, h = here(p); return `<button type="button" class="pn-p${to === p ? ' on' : ''}${n || h ? '' : ' e'}" data-p="${p}" ${h ? 'disabled style="opacity:.45;"' : ''} onclick="_pn.to={b:_pn.tb,p:this.dataset.p};_pn.mode='';_pn.off2=null;_penDraw(1);_penNext('どうしますか')"><b>${p}</b><small>${h ? '今ここ' : n ? n + '頭' : '空き'}</small></button>`; }).join('')}</div>` : ''}
+    ${Y.length ? `<div class="pn-t">${to} には ${Y.length}頭（${_penMix(Y).map(m => E(m[0])).join('・')}）います。どうしますか？</div>${opt('push', '1マスずつずらして空ける', pl.ok ? pl.rows.filter(r => r.to).map(r => r.p + '→' + r.to).join('、') : '後ろに空いているマスがありません')}${opt('join', '一緒のマスに入れる', `${to} が ${Y.length + S.length}頭になります`)}${P.mode === 'push' && pl.rows.length > 1 ? `<div class="pn-s">動かさないマスは ✓ を外します。外したマスは飛ばします。</div><div class="pn-l">${pl.rows.map(r => `<div class="pn-r${r.to ? ' on' : ''}" data-p="${r.p}" ${r.p === to ? '' : 'onclick="_pn.off2.has(this.dataset.p)?_pn.off2.delete(this.dataset.p):_pn.off2.add(this.dataset.p);_penDraw(1)"'}><span class="k">${r.to ? '✓' : ''}</span><span class="i"><b>${r.to ? `${r.p} → ${r.to}` : r.to === null ? `${r.p}　行き先の空きがありません` : `${r.p}　そのまま`}</b><small>${_penMix(r.L).map(([k, v]) => `${E(k)} ${v}頭`).join('・')}</small></span></div>`).join('')}</div>` : ''}` : ''}
+    ${to ? `<div class="pn-t">④ 移動した日</div><input type="date" value="${P.date}" max="${today()}" onchange="_pn.date=this.value||today()">${mvS ? `<label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;margin:12px 0 4px;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);"><input type="checkbox" id="pn-story" ${P.ns ? '' : 'checked'} onchange="_pn.ns=!this.checked;_penDraw(1)" style="width:24px;height:24px;flex:none;margin:0;"><span>ストーリーに「移動」として残す<br><span style="color:var(--muted);font-size:13px;font-weight:400;">入れまちがいを直すだけのときは、✓ を外します</span></span></label>` : S.length && S.every(x => x.b === tb) ? '<div class="pn-s">同じ牛舎の中でマスを変えても、ストーリーには残りません</div>' : ''}` : ''}${f.p || f.only || f.list || !f.b ? '' : `<div style="height:8px;"></div><button type="button" class="pn-u" data-b="${E(f.b)}" onclick="penPrint(this.dataset.b)">🖨 ${E(f.b)}に貼る一覧を印刷<small>番号・父・母</small></button>`}`,
+    `<button type="button" class="pn-go" ${go ? '' : 'disabled'} onclick="penGo()">${btn}</button>`, keep);
 }
+function _penNext(t) { const e = [...document.querySelectorAll('#pen-sheet .pn-t')].find(x => x.textContent.includes(t)); if (e) e.scrollIntoView({ block: 'center' }); }   // 押したら、次に決めるところを見える位置へ
+function _penAllTog() { const P = _pn, f = P.from, A = _penAll().filter(x => f.list ? f.list.includes(x.k) : x.b === f.b && x.p === f.p); P.sel = P.sel.size ? new Set() : new Set(A.map(x => x.k)); _penDraw(1); }
 function _penTog(k) { _pn.sel.has(k) ? _pn.sel.delete(k) : _pn.sel.add(k); _penDraw(1); }
 // 日付のたしかめ：先の日付・その牛のいちばん新しい移動より前の日付では書かない（前の場所に戻ったように見えるため）
 function _penDateNg(X, d) {
@@ -19715,21 +19736,26 @@ function _penWrite(X, b, p, d, g, sc, init) {   // X＝今の牛（_penAll の�
 function _penG() { return 'pg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 function _penSaved() { save(); try { renderAll(); } catch (e) {} }
 async function penGo() {
-  const P = _pn; if (!P || P.busy || !P.to || !P.sel.size) return; const keys = [...P.sel], { b, p } = P.to, f = P.from, get = () => { const A = _penAll(); return { A, X: A.filter(x => keys.includes(x.k)) }; };
+  const P = _pn; if (!P || P.busy || !P.to || !P.sel.size) return; const keys = [...P.sel], K = new Set(keys), { b, p } = P.to, f = P.from, get = () => { const A = _penAll(); return { A, X: A.filter(x => K.has(x.k)) }; };
   P.busy = true;
   try {
     let { A, X } = get(); const stale = () => { appAlert('ほかの端末で、この牛が動きました。今の場所を出し直したので、もう一度えらんでください。'); penBack(); };
-    if (X.length !== keys.length || _penStale(keys)) return stale();
-    const ng = _penDateNg(X, P.date); if (ng) { appAlert(ng); return; }
-    if (b !== f.b && X.some(x => x.kind === 'cow' && _momKids(x.c).length)) { appAlert('子牛と一緒にいる親牛がいます。この牛は牛群リストから移してください。'); return; }
-    const Y = A.filter(x => x.b === b && x.p === p), mix = _penMix(X.concat(Y)), T = [];
-    if (Y.length) T.push(`${b} の ${p} には、もう ${Y.length}頭（${_penMix(Y).map(m => m[0]).join('・')}）います。`); if (mix.length > 1) T.push(`${mix.map(m => m[0] + ' ' + m[1] + '頭').join('、')} が同じマスになります。`);
-    if (T.length) { if (!await appConfirm(T.join('\n') + '\n\n一緒にしますか？', { ok: '一緒にする' })) return; if (_pn !== P) return; ({ A, X } = get()); if (X.length !== keys.length || _penStale(keys)) return stale(); }
-    const ns = !!P.ns && b !== f.b; _penWrite(X, b, p, P.date, _penG(), ns ? null : P.sc, ns); _penSaved(); try { showToast(`${X.length}頭を ${b} の ${p} へ移しました${ns ? '（ストーリーには残しません）' : ''}`); } catch (e) {}
-    Object.assign(P, { b: f.p ? f.b : b, v: 'grid', sel: new Set(), sc: {}, to: null, q: '' }); _penDraw();
+    const seen = () => [...P.at].filter(([, v]) => v.startsWith(b + '|') && !v.endsWith('|')).map(z => z[0]), old = () => X.length !== keys.length || _penStale([...new Set(keys.concat(seen(), A.filter(x => x.b === b && x.p).map(x => x.k)))]);   // 行き先の牛舎のマスも、画面を開いたときのままか見る（ずらす相手が変わっていたら書かない）
+    if (old()) return stale();
+    const Y = A.filter(x => x.b === b && x.p === p && !K.has(x.k)); if (Y.length && !P.mode) return;
+    const push = Y.length && P.mode === 'push', pl = push ? _penPush(b, p, A, K, P.off2) : null; if (push && !pl.ok) return; const R = pl ? pl.rows.filter(r => r.to) : [];
+    const ng = _penDateNg(X.concat(R.flatMap(r => r.L)), P.date); if (ng) { appAlert(ng); return; }
+    if (X.some(x => x.b !== b && x.kind === 'cow' && _momKids(x.c).length)) { appAlert('子牛と一緒にいる親牛がいます。この牛は牛群リストから移してください。'); return; }
+    const mix = _penMix(X.concat(push ? [] : Y));
+    if (mix.length > 1) { if (!await appConfirm(`${mix.map(m => m[0] + ' ' + m[1] + '頭').join('、')} が同じマスになります。\n\n一緒にしますか？`, { ok: '一緒にする' })) return; if (_pn !== P) return; ({ A, X } = get()); if (old()) return stale(); }
+    const ns = !!P.ns && X.some(x => x.b && x.b !== b), g = _penG(), N = R.map(r => [new Set(r.L.map(x => x.k)), r.to]);
+    N.forEach(([k, t]) => _penWrite(A.filter(x => k.has(x.k)), b, t, P.date, g)); _penWrite(X.filter(x => !(x.b === b && x.p === p)), b, p, P.date, g, ns ? null : P.sc, ns); _penSaved();
+    const m = R.reduce((s, r) => s + r.L.length, 0); try { showToast(`${X.length}頭を ${b} の ${p} へ移しました${m ? `（いた牛 ${m}頭もずらしました）` : ''}${ns ? '（ストーリーには残しません）' : ''}`); } catch (e) {}
+    if (f.list) { keys.forEach(k => _barnSel.delete(k)); _barnOpen = b; _barnPen.add(b + '|' + p); return penClose(); }
+    Object.assign(P, { b: f.p ? f.b : b, v: 'grid', sel: new Set(), sc: {}, to: null, mode: '', off2: null, q: '' }); _penDraw();
   } finally { P.busy = false; }
 }
-// 1マスずつ進める。i＝空いているマス。すぐ手前に牛がいる空きのうち、いちばん出口に近いもの。off＝動かさないマス（飛ばして詰める）
+// 空いたマスへ1マスずつ進める（いちばん後ろの空きから）
 function _penPlan(b, A, off) {
   const n = _penN(b), at = p => A.filter(x => x.b === b && x.p === p), ps = [..._PEN_ABC.slice(0, n)], occ = ps.map(p => at(p)); let i = -1;
   for (let j = n - 1; j > 0; j--) if (!occ[j].length && occ[j - 1].length) { i = j; break; } if (i < 0) return null;
@@ -19753,15 +19779,15 @@ function penAdvGo() {
 // まだマスに入っていない牛を入れる（最初の1回と、あとから牛舎に入った牛）
 function _penSetC(b, A) { return _penNone(b, A).concat(A.filter(x => !x.b && x.kind !== 'ret')); }   // 入れられる牛＝この牛舎でマスが決まっていない牛＋牛舎が決まっていない牛
 function _penSet(keep) {
-  const E = _stEsc, P = _pn, A = _penAll(), b = P.b; if (!_penNone(b, A).length) { P.v = 'grid'; return _penDraw(); } if (!keep) _penSnap();
+  const E = _stEsc, P = _pn, A = _penAll(), b = P.b; if (!_penNone(b, A).length && !P.to) { P.v = 'grid'; return _penDraw(); } if (!keep) _penSnap();
   const n = [..._PEN_ABC.slice(0, _penN(b))].map(p => [p, A.filter(x => x.b === b && x.p === p).length]);
   _penShow(`${E(b)}　マスに入れる`, true, `<div class="pn-t">どのマスですか？</div><div class="pn-ps">${n.map(([p, c]) => `<button type="button" class="pn-p${P.to === p ? ' on' : ''}${c ? '' : ' e'}" data-p="${p}" onclick="_pn.to=this.dataset.p;_penDraw(1)"><b>${p}</b><small>${c ? c + '頭' : '空き'}</small></button>`).join('')}</div>
-    <div class="pn-t">そのマスにいる牛</div><input type="search" id="pn-sq" autocomplete="off" placeholder="🔍 耳標・名前・番号の4けた" value="${E(P.q)}" oninput="_pn.q=this.value;_penSetL()"><div id="pn-sl" class="pn-l"></div>`, `<button type="button" class="pn-go" id="pn-sg" onclick="penSetGo()"></button>`, keep); _penSetL();
+    <div class="pn-t">どの牛を入れますか？</div><input type="search" id="pn-sq" autocomplete="off" placeholder="🔍 耳標・名前・番号の4けた" value="${E(P.q)}" oninput="_pn.q=this.value;_penSetL()"><div id="pn-sl" class="pn-l"></div>`, `<button type="button" class="pn-go" id="pn-sg" onclick="penSetGo()"></button>`, keep); _penSetL();
 }
 function _penSetL() {
   const P = _pn, box = document.getElementById('pn-sl'), go = document.getElementById('pn-sg'); if (!box || !P) return; const E = _stEsc, q = String(P.q || '').trim(), A0 = _penAll(), N = _penSetC(P.b, A0).sort((a, z) => (a.kind === 'ret') - (z.kind === 'ret') || (_penMo(z) || 0) - (_penMo(a) || 0));
   const m = x => !q || cowQueryMatch(q, { id: _penNm(x), name: x.kind === 'calf' ? x.c.name : (cowDisplayName(x.c.id) || x.c.name), nationalId: _penNat(x) }), V = N.filter(x => P.sel.has(x.k)).concat(N.filter(x => !P.sel.has(x.k) && m(x) && (x.b === P.b || x.kind === 'ret' || q))), el = q ? A0.filter(x => !N.includes(x) && m(x)).slice(0, 8) : [];
-  box.innerHTML = V.map(x => { const on = P.sel.has(x.k); return `<div class="pn-r${on ? ' on' : ''}" data-k="${E(x.k)}" onclick="_pn.sel.has(this.dataset.k)?_pn.sel.delete(this.dataset.k):_pn.sel.add(this.dataset.k);if(_pn.q){_pn.q='';const e=document.getElementById('pn-sq');e.value='';e.focus();}_penSetL()"><span class="k">${on ? '✓' : ''}</span>${_penWho(x)}${!x.b && x.kind !== 'ret' ? '<span class="w">牛舎なし</span>' : ''}</div>`; }).join('') + el.map(x => `<button type="button" class="pn-r" data-k="${E(x.k)}" onclick="penFrom(this.dataset.k)">${_penWho(x)}<span class="w">今は ${E(x.b)}${x.p ? ' ' + x.p : ''} ›</span></button>`).join('') || '<div class="pn-n">見つかりません（出荷・死亡した牛は出ません）</div>';
+  box.innerHTML = V.map(x => { const on = P.sel.has(x.k); return `<div class="pn-r${on ? ' on' : ''}" data-k="${E(x.k)}" onclick="_pn.sel.has(this.dataset.k)?_pn.sel.delete(this.dataset.k):_pn.sel.add(this.dataset.k);if(_pn.q){_pn.q='';const e=document.getElementById('pn-sq');e.value='';e.focus();}_penSetL()"><span class="k">${on ? '✓' : ''}</span>${_penWho(x)}${!x.b && x.kind !== 'ret' ? '<span class="w">牛舎なし</span>' : ''}</div>`; }).join('') + el.map(x => `<button type="button" class="pn-r" data-k="${E(x.k)}" onclick="penFrom(this.dataset.k)">${_penWho(x)}<span class="w">今は ${E(x.b)}${x.p ? ' ' + x.p : ''} ›</span></button>`).join('') || `<div class="pn-n">${q ? '見つかりません（出荷・死亡した牛は出ません）' : 'ここへ移す牛の番号を、上に入れてください。ほかの牛舎にいる牛も出ます。'}</div>`;
   const n = N.filter(x => P.sel.has(x.k)).length; go.disabled = !(n && P.to); go.textContent = !P.to ? 'マスを選んでください' : !n ? '牛を選んでください' : `${n}頭を ${P.to} に入れる`;
 }
 async function penSetGo() {
@@ -47741,7 +47767,7 @@ function _syncAfterLocalChange() {
 }
 // ★ 2026/11/15：古い版の画面を開いたままの端末があると、その端末が古い記録で上書き・削除してしまうことがある。
 //   クラウドに「いちばん新しい版の番号」を置き、それより古い版の画面は自動で開き直す（10分に1回まで）
-const APP_BUILD = '2026120586';
+const APP_BUILD = '2026120587';
 window.APP_BUILD = APP_BUILD;   // 同期のようすの画面などで使う
 window._syncBaseOf = k => _syncBase[k];
 function _checkAppBuild(remote, dbRef) {
